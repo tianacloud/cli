@@ -353,3 +353,9 @@ build defaults retain their existing precedence. Resuming a pending login keeps
 its original transaction source. `version --json` reports the build default.
 No SDK, protocol, schema or credential format changes. Main npm package, all seven
 exact native dependencies and source/build defaults use 1.0.34.
+
+## 1.0.37 restricted template sources
+
+Template initialization accepts `--share-code` for restricted templates. The code
+is sent with the template source request; signed archive downloads retain their
+existing behavior. The main npm package and seven native packages use 1.0.37.
