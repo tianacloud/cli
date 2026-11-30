@@ -38,7 +38,7 @@ func newWebTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			}
 			return statusError(writeAppResult(apppublish.Success(result), cmd.Bool("json"), output, diagnostics))
 		}},
-		{Name: "init-share-template", Usage: "Download shared template source into a new project directory", Description: "Preserves source bytes, including declared template-files. Prepare those files in the new Web application's directory before ordinary Web publication; this command only downloads source.", ArgsUsage: "LINK", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("dir", "New project directory", "")}, Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "init-share-template", Usage: "Download shared template source into a new project directory", Description: "Preserves source bytes, including declared template-files. Prepare those files in the new Web application's directory before ordinary Web publication; this command only downloads source.", ArgsUsage: "LINK", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("dir", "New project directory", ""), stringOption("share-code", "Access code supplied by the template author", "")}, Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.NArg() != 1 || cmd.String("dir") == "" {
 				return argumentFailure(ctx, cmd, "Provide LINK and --dir for a new project")
 			}
@@ -46,6 +46,7 @@ func newWebTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			if err != nil {
 				return templateCommandFailure(err, cmd.Bool("json"), output, diagnostics)
 			}
+			client.ShareCode = cmd.String("share-code")
 			result, err := client.InitShare(ctx, cmd.Args().First(), cmd.String("dir"))
 			if err != nil {
 				return templateCommandFailure(err, cmd.Bool("json"), output, diagnostics)
@@ -75,7 +76,7 @@ func newWebTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			}
 			return statusError(writeAppResult(apppublish.Success(page), cmd.Bool("json"), output, diagnostics))
 		}},
-		{Name: "init-template", Usage: "Download and extract a market template by template ID into a new directory", Description: "Preserves source bytes, including declared template-files. Prepare those files in the new Web application's directory before ordinary Web publication; Console template installation is a separate server workflow.", ArgsUsage: "TEMPLATE_ID", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("version", "Fixed template version, if selected", ""), stringOption("dir", "New project directory", "")}, Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "init-template", Usage: "Download and extract a market template by template ID into a new directory", Description: "Preserves source bytes, including declared template-files. Prepare those files in the new Web application's directory before ordinary Web publication; Console template installation is a separate server workflow.", ArgsUsage: "TEMPLATE_ID", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("version", "Fixed template version, if selected", ""), stringOption("dir", "New project directory", ""), stringOption("share-code", "Access code supplied by the template author", "")}, Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.NArg() != 1 || cmd.String("dir") == "" || !webtemplate.ValidTemplateID(cmd.Args().First()) || (cmd.String("version") != "" && (!webtemplate.ValidDecimal(cmd.String("version")) || cmd.String("version") == "0")) {
 				return argumentFailure(ctx, cmd, "Provide TEMPLATE_ID and --dir for a new project")
 			}
@@ -83,6 +84,7 @@ func newWebTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			if err != nil {
 				return templateCommandFailure(err, cmd.Bool("json"), output, diagnostics)
 			}
+			client.ShareCode = cmd.String("share-code")
 			result, err := client.InitUnifiedTemplate(ctx, cmd.Args().First(), "market", cmd.String("version"), cmd.String("dir"))
 			if err != nil {
 				return templateCommandFailure(err, cmd.Bool("json"), output, diagnostics)

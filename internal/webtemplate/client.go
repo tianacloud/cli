@@ -21,6 +21,7 @@ type Template struct {
 	Variables   []Variable `json:"variables,omitempty"`
 }
 type Client struct {
+	ShareCode    string
 	Auth         *authclient.Client
 	DownloadHTTP *http.Client
 }

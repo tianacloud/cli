@@ -16,7 +16,7 @@ import (
 
 func newUnifiedTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 	return []*cli.Command{
-		{Name: "init-unified-template", Usage: "Download source by template ID", ArgsUsage: "TEMPLATE_ID", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("channel", "share or market", "market"), stringOption("version", "Fixed template version, if selected", ""), stringOption("dir", "New project directory", "")}, Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "init-unified-template", Usage: "Download source by template ID", ArgsUsage: "TEMPLATE_ID", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("channel", "share or market", "market"), stringOption("version", "Fixed template version, if selected", ""), stringOption("dir", "New project directory", ""), stringOption("share-code", "Access code supplied by the template author", "")}, Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.NArg() != 1 || cmd.String("dir") == "" || !webtemplate.ValidTemplateID(cmd.Args().First()) || (cmd.String("channel") != "share" && cmd.String("channel") != "market") || (cmd.String("version") != "" && (!webtemplate.ValidDecimal(cmd.String("version")) || cmd.String("version") == "0")) {
 				return argumentFailure(ctx, cmd, "Provide TEMPLATE_ID and --dir")
 			}
@@ -24,6 +24,7 @@ func newUnifiedTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			if err != nil {
 				return templateCommandFailure(err, cmd.Bool("json"), output, diagnostics)
 			}
+			client.ShareCode = cmd.String("share-code")
 			result, err := client.InitUnifiedTemplate(ctx, cmd.Args().First(), cmd.String("channel"), cmd.String("version"), cmd.String("dir"))
 			if err != nil {
 				return templateCommandFailure(err, cmd.Bool("json"), output, diagnostics)

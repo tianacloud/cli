@@ -816,6 +816,8 @@ tiana web init-template TEMPLATE_ID --dir ./my-ledger --json
 CLI 从当前登录环境的 MGR 取得 15 分钟下载签名，校验 ZIP 的大小与 SHA-256，原样解压到指定的新目录。读取根部 metadata.json 和 README 后，Agent 按声明的文件替换变量、初始化 SQLite，再完成 Git、构建和 Web 发布。CLI 按 `template_id` 调用；如需固定版本可传入 `--version`。
 
 模板含外置素材时，还须按[模板素材文件](docs/template-files.md)准备当前应用的文件目录。
+受限模板在 `init-template`、`init-share-template` 或 `init-unified-template` 命令中传入 `--share-code ABCD-EFGH`。分享码仅随当前模板的来源查询发送，仍沿用所选账号及空间权限。
+
 `init-template` 和 `init-share-template` 保留 `template-files/` 原始字节；下载源码不会
 创建应用或上传素材。Console 的模板安装在目标环境启用完整素材能力后由服务端复制
 独立素材，两条路径都使用 `template-assets/<相对路径>`，无需改用作者的文件链接。

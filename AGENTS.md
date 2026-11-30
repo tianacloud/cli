@@ -605,3 +605,8 @@ App cache generation: confirmed Web upload sends an empty tenant-scoped POST
 never replay upload, never display the generation. Unknown upload sends no bump.
 A failed notification reports confirmed upload and a separate recovery path.
 No new publish identity/digest or persistent release record is introduced.
+
+Template source commands accept `--share-code` for restricted template access.
+Carry the supplied code only on the selected template source request; retain
+existing authentication and signed object download handling. Verify accepted and
+rejected source requests. Removing the flag affects restricted source access only.

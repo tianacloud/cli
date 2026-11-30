@@ -196,6 +196,9 @@ func (c Client) InitUnifiedTemplate(ctx context.Context, id, channel, version, t
 		return Result{}, err
 	}
 	query := url.Values{"channel": {channel}}
+	if c.ShareCode != "" {
+		query.Set("share_code", c.ShareCode)
+	}
 	if version != "" {
 		query.Set("version", version)
 	}
