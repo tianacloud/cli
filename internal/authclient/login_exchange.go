@@ -11,18 +11,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/tianacloud/cli/internal/localstate"
 )
 
-// The shared SDK does not expose exchange for a previously started transaction.
-func (c *Client) exchangeAuthorizationCode(ctx context.Context, transaction AuthTransaction, code string) (credential Credential, resultErr error) {
-	if transaction.ID == "" || transaction.ClientSecret == "" || code == "" {
-		return Credential{}, errors.New("authentication transaction is incomplete")
-	}
-	payload, err := json.Marshal(map[string]string{"grant_type": "auth_transaction", "transaction_id": transaction.ID, "authorization_code": code, "client_secret": transaction.ClientSecret})
-	if err != nil {
-		return Credential{}, errors.New("cannot encode authorization exchange")
-	}
+var (
+	ErrHandoverRejected = errors.New("handover code was rejected or expired")
+	ErrHandoverUnknown  = errors.New("handover exchange outcome is unknown")
+)
+
+func (c *Client) exchangeTokenPayload(ctx context.Context, payload []byte, rejectedErr, unknownErr error) (credential Credential, resultErr error) {
 	defer clear(payload)
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Origin()+"/api/v1/auth/token", bytes.NewReader(payload))
 	if err != nil {
@@ -69,11 +69,14 @@ func (c *Client) exchangeAuthorizationCode(ctx context.Context, transaction Auth
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
 	if err != nil {
-		return Credential{}, errors.New("authorization exchange outcome is unknown; start a new login")
+		return Credential{}, unknownErr
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return Credential{}, errors.New("authorization exchange rejected; start a new login")
+		if response.StatusCode == http.StatusBadRequest || response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+			return Credential{}, rejectedErr
+		}
+		return Credential{}, unknownErr
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	defer clear(body)
@@ -97,6 +100,42 @@ func (c *Client) exchangeAuthorizationCode(ctx context.Context, transaction Auth
 		return Credential{}, errors.New("unsupported authorization token type")
 	}
 	return Credential{AccessToken: value.AccessToken, RefreshToken: value.RefreshToken, TokenType: value.TokenType, ExpiresAt: c.config.Now().Add(time.Duration(value.ExpiresIn) * time.Second), User: value.User}, nil
+}
+
+// The shared SDK does not expose exchange for a previously started transaction.
+func (c *Client) exchangeAuthorizationCode(ctx context.Context, transaction AuthTransaction, code string) (Credential, error) {
+	if transaction.ID == "" || transaction.ClientSecret == "" || code == "" {
+		return Credential{}, errors.New("authentication transaction is incomplete")
+	}
+	payload, err := json.Marshal(map[string]string{"grant_type": "auth_transaction", "transaction_id": transaction.ID, "authorization_code": code, "client_secret": transaction.ClientSecret})
+	if err != nil {
+		return Credential{}, errors.New("cannot encode authorization exchange")
+	}
+	return c.exchangeTokenPayload(ctx, payload,
+		errors.New("authorization exchange rejected; start a new login"),
+		errors.New("authorization exchange outcome is unknown; start a new login"),
+	)
+}
+
+// ExchangeHandoverCode redeems a single-use CLI handover code issued by MGR
+// and persists the resulting CLI credential via the existing FileStore.
+func (c *Client) ExchangeHandoverCode(ctx context.Context, rawCode string) (Credential, error) {
+	if rawCode == "" || len(rawCode) > 512 || strings.TrimSpace(rawCode) != rawCode || strings.ContainsAny(rawCode, "\x00\r\n") {
+		return Credential{}, ErrHandoverRejected
+	}
+	payload, err := json.Marshal(map[string]string{"grant_type": "cli_handover", "code": rawCode})
+	if err != nil {
+		return Credential{}, errors.New("cannot encode handover exchange")
+	}
+	credential, err := c.exchangeTokenPayload(ctx, payload, ErrHandoverRejected, ErrHandoverUnknown)
+	if err != nil {
+		return Credential{}, err
+	}
+	if err := c.config.Store.Save(credential); err != nil {
+		path, _ := DefaultCredentialPath()
+		return Credential{}, errors.Join(ErrCredentialSaveFailed, localstate.Wrap("save account credential", path, err))
+	}
+	return credential, nil
 }
 
 // AwaitAuthTransaction completes an isolated browser authorization in memory.

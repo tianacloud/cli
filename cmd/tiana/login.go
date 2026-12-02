@@ -74,6 +74,7 @@ func loginSource(ctx context.Context) string {
 func newLoginCommand(output, diagnostics io.Writer) *cli.Command {
 	return &cli.Command{Name: "login", Usage: "Sign in through a browser", Flags: []cli.Flag{
 		&cli.StringFlag{Name: "from", Usage: "Registration source (overrides TIANA_FROM; empty clears it)"},
+		&cli.StringFlag{Name: "code", Usage: "Exchange a one-time handover code and save the account session"},
 		&cli.BoolFlag{Name: "start", Usage: "Return a reusable browser sign-in link without waiting"},
 		&cli.BoolFlag{Name: "resume", Usage: "Check browser approval once and save the account session"},
 		&cli.BoolFlag{Name: "json", Usage: "Emit a structured login result; blocking progress goes to stderr"},
@@ -82,8 +83,24 @@ func newLoginCommand(output, diagnostics io.Writer) *cli.Command {
 		if cmd.IsSet("from") {
 			ctx = context.WithValue(ctx, loginSourceKey{}, cmd.String("from"))
 		}
-		if cmd.NArg() != 0 || (cmd.Bool("start") && cmd.Bool("resume")) {
-			return argumentFailure(ctx, cmd, "login accepts no arguments; choose at most one of --start and --resume")
+		if cmd.NArg() != 0 {
+			return argumentFailure(ctx, cmd, "login accepts no arguments")
+		}
+		modes := 0
+		if cmd.Bool("start") {
+			modes++
+		}
+		if cmd.Bool("resume") {
+			modes++
+		}
+		if cmd.IsSet("code") {
+			modes++
+		}
+		if modes > 1 {
+			return argumentFailure(ctx, cmd, "choose at most one of --start, --resume, and --code")
+		}
+		if cmd.IsSet("code") {
+			return statusError(runHandoverLogin(ctx, cmd.String("code"), cmd.Bool("json"), output, diagnostics))
 		}
 		if !cmd.Bool("start") && !cmd.Bool("resume") {
 			return statusError(runLogin(ctx, output, diagnostics, cmd.Bool("no-open")))
@@ -159,6 +176,51 @@ func newLoginCommand(output, diagnostics io.Writer) *cli.Command {
 		}
 		return statusError(exitCode)
 	}}
+}
+
+func runHandoverLogin(ctx context.Context, handoverCode string, asJSON bool, output, diagnostics io.Writer) int {
+	client, err := newAuthClient(ctx, io.Discard, true)
+	var credential authclient.Credential
+	if err == nil {
+		credential, err = client.ExchangeHandoverCode(ctx, handoverCode)
+	}
+	if err != nil {
+		if asJSON {
+			code, message, next, exitCode := loginFailure(err)
+			status := "failed"
+			if exitCode == 4 {
+				status = "unknown"
+			}
+			failure := map[string]string{"code": code, "message": message}
+			if next != "" {
+				failure["next_action"] = next
+			}
+			if json.NewEncoder(output).Encode(map[string]any{"status": status, "data": map[string]any{}, "error": failure}) != nil {
+				return 1
+			}
+			return exitCode
+		}
+		writeCommandError(diagnostics, err)
+		return 1
+	}
+	if asJSON {
+		data := map[string]any{
+			"logged_in": true,
+			"user_id":   credential.User.ID,
+		}
+		if credential.User.TenantID != "" {
+			data["tenant_id"] = credential.User.TenantID
+		}
+		if json.NewEncoder(output).Encode(map[string]any{"status": "succeeded", "data": data, "error": nil}) != nil {
+			return 1
+		}
+		return 0
+	}
+	if _, err := fmt.Fprintln(output, "✓ Signed in"); err != nil {
+		writeCommandError(diagnostics, err)
+		return 1
+	}
+	return 0
 }
 
 func runLogin(ctx context.Context, output, diagnostics io.Writer, noOpen bool) int {
@@ -246,6 +308,10 @@ func loginFailure(err error) (code, message, next string, exit int) {
 		return "AUTH_EXPIRED", "Browser authorization expired", "Run tiana login --start --no-open --json for a new sign-in link", 5
 	case errors.Is(err, authclient.ErrTransactionDenied):
 		return "AUTH_DENIED", "Browser authorization was declined", "", 5
+	case errors.Is(err, authclient.ErrHandoverRejected):
+		return "AUTH_CODE_INVALID", "Handover code is invalid, expired, or already used", "Request a fresh handover code and retry tiana login --code", 5
+	case errors.Is(err, authclient.ErrHandoverUnknown):
+		return "AUTH_OUTCOME_UNKNOWN", "Handover exchange outcome is unknown; current account state must be checked", "Run tiana status before requesting a new handover code", 4
 	case errors.Is(err, authclient.ErrTransactionCompleted):
 		return "AUTH_OUTCOME_UNKNOWN", "Authorization was already exchanged; current account state must be checked", "Run tiana status before starting another authorization", 4
 	case errors.Is(err, authclient.ErrAuthenticationRequired):
