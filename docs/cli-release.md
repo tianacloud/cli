@@ -359,3 +359,11 @@ exact native dependencies and source/build defaults use 1.0.34.
 Template initialization accepts `--share-code` for restricted templates. The code
 is sent with the template source request; signed archive downloads retain their
 existing behavior. The main npm package and seven native packages use 1.0.37.
+
+## 1.0.38 one-time handover code login
+
+`tiana login --code <code> [--json]` exchanges a short-lived single-use handover
+code from an authorized MCP OAuth session via `POST /api/v1/auth/token`
+(`grant_type: "cli_handover"`) and saves credentials using the existing
+multi-origin credential store without opening a browser or printing raw tokens.
+The main npm package and seven native packages use 1.0.38.
