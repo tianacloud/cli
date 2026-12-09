@@ -188,6 +188,7 @@ func newCLICommand(input io.Reader, output, diagnostics io.Writer, sqlAction sql
 			newThirdPartyServiceCommand(output, diagnostics),
 			newSecretsCommand(input, output, diagnostics),
 			newTokenCommand(output, diagnostics),
+			newCFCommand(output, diagnostics),
 			newWebCommand(input, output, diagnostics),
 			newFilesCommand(input, output, diagnostics),
 		},

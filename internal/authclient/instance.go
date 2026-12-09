@@ -25,6 +25,7 @@ type WebInstanceMetadata struct {
 	Entry              string `json:"entry,omitempty"`
 	DatabaseInstanceID string `json:"database_instance_id,omitempty"`
 	GitInstanceID      string `json:"git_instance_id,omitempty"`
+	HostingMode        string `json:"hosting_mode,omitempty"`
 }
 
 type Instance struct {

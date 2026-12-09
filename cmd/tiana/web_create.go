@@ -63,7 +63,7 @@ func executeWebCreate(ctx context.Context, client *authclient.Client, o apppubli
 	o.RequestID = pending.IdempotencyKey
 	result := (apppublish.Runner{Client: client, PrincipalID: pending.UserID, TenantID: pending.TenantID}).Run(ctx, o)
 	code := writeAppResult(result, jsonMode, output, diagnostics)
-	definitive := result.Error != nil && (result.Error.HTTPStatus == 400 || result.Error.HTTPStatus == 404 || result.Error.HTTPStatus == 405 || result.Error.HTTPStatus == 422)
+	definitive := result.Error != nil && (result.Error.HTTPStatus == 400 || result.Error.HTTPStatus == 403 || result.Error.HTTPStatus == 404 || result.Error.HTTPStatus == 405 || result.Error.HTTPStatus == 409 || result.Error.HTTPStatus == 412 || result.Error.HTTPStatus == 422)
 	if (result.Error == nil && code == 0) || definitive {
 		if err = store.Delete(); err != nil {
 			// The receipt may already have been emitted. Avoid a second JSON document.

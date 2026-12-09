@@ -29,7 +29,7 @@ func (s *pinnedAppCredential) Delete() error         { return ErrAuthenticationR
 
 // RequestWebProjectJSON pins a publication request to the already checked account.
 func (c *Client) RequestWebProjectJSON(ctx context.Context, method, path string, body any, credential Credential, result any) (int, error) {
-	if credential.AccessToken == "" || (path != "/api/v1/web-projects" && !strings.HasPrefix(path, "/api/v1/web-projects?after=") && !strings.HasPrefix(path, "/api/v1/web-projects/") && !(method == "GET" && strings.HasPrefix(path, "/api/v1/instances?"))) || strings.ContainsAny(path, "\\\r\n") {
+	if credential.AccessToken == "" || (path != "/api/v1/web-projects" && !strings.HasPrefix(path, "/api/v1/web-projects?after=") && !strings.HasPrefix(path, "/api/v1/web-projects/") && !strings.HasPrefix(path, "/api/v1/cf/") && !(method == "GET" && strings.HasPrefix(path, "/api/v1/instances?"))) || strings.ContainsAny(path, "\\\r\n") {
 		return 0, errors.New("invalid app request")
 	}
 	cfg := c.config

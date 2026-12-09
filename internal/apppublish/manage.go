@@ -13,8 +13,10 @@ import (
 type WebProject struct {
 	Endpoint           string `json:"endpoint"`
 	ConsoleURL         string `json:"console_url"`
-	MiniProgramURL     string `json:"mini_program_url"`
-	MiniProgramCodeURL string `json:"mini_program_code_url"`
+	MiniProgramURL     string `json:"mini_program_url,omitempty"`
+	MiniProgramCodeURL string `json:"mini_program_code_url,omitempty"`
+	HostingMode        string `json:"hosting_mode,omitempty"`
+	Cloudflare         *CloudflareTargetSummary `json:"cloudflare,omitempty"`
 	WebProjectParams
 	ProjectRevision    uint64 `json:"project_revision"`
 	Enabled            bool   `json:"enabled"`
@@ -96,7 +98,7 @@ func (r Runner) ListSearchPage(ctx context.Context, after, search string) (WebPr
 		if err != nil {
 			return WebProjectPage{}, invalidWebResponse(res.RequestID)
 		}
-		w := WebProject{Endpoint: i.Web.Endpoint, ID: i.Web.ID, InstanceID: i.ID, Name: i.DisplayName, Description: i.Notes, TenantID: r.TenantID, CreatedAt: created.UnixMilli(), ProjectRevision: revision, RuntimeStatusStale: i.RuntimeStatusStale, WebProjectParams: WebProjectParams{Entry: i.Web.Entry, DatabaseInstanceID: i.Web.DatabaseInstanceID, GitInstanceID: i.Web.GitInstanceID}}
+		w := WebProject{Endpoint: i.Web.Endpoint, HostingMode: i.Web.HostingMode, ID: i.Web.ID, InstanceID: i.ID, Name: i.DisplayName, Description: i.Notes, TenantID: r.TenantID, CreatedAt: created.UnixMilli(), ProjectRevision: revision, RuntimeStatusStale: i.RuntimeStatusStale, WebProjectParams: WebProjectParams{Entry: i.Web.Entry, DatabaseInstanceID: i.Web.DatabaseInstanceID, GitInstanceID: i.Web.GitInstanceID}}
 		if i.Enabled != nil {
 			w.Enabled = *i.Enabled
 		}

@@ -367,3 +367,12 @@ code from an authorized MCP OAuth session via `POST /api/v1/auth/token`
 (`grant_type: "cli_handover"`) and saves credentials using the existing
 multi-origin credential store without opening a browser or printing raw tokens.
 The main npm package and seven native packages use 1.0.38.
+
+## 1.0.39 Cloudflare Web Hosting
+
+Adds `tiana cf` (`status`, `connect`, `disconnect`), `tiana web hosting`, and
+`tiana web cf` (`install-entry`, `status`, `set-routes`, `uninstall`) commands to
+connect a space's Cloudflare account, deploy edge Worker Shells, and manage
+Built-In Tiana Login and backend proxy routes. Also requires `--entry` when
+creating a database-bound WebApp. The main npm package and seven native packages
+use 1.0.39.
