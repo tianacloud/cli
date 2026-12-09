@@ -11,11 +11,11 @@ import (
 )
 
 type WebProject struct {
-	Endpoint           string `json:"endpoint"`
-	ConsoleURL         string `json:"console_url"`
-	MiniProgramURL     string `json:"mini_program_url,omitempty"`
-	MiniProgramCodeURL string `json:"mini_program_code_url,omitempty"`
-	HostingMode        string `json:"hosting_mode,omitempty"`
+	Endpoint           string                   `json:"endpoint"`
+	ConsoleURL         string                   `json:"console_url"`
+	MiniProgramURL     string                   `json:"mini_program_url,omitempty"`
+	MiniProgramCodeURL string                   `json:"mini_program_code_url,omitempty"`
+	HostingMode        string                   `json:"hosting_mode,omitempty"`
 	Cloudflare         *CloudflareTargetSummary `json:"cloudflare,omitempty"`
 	WebProjectParams
 	ProjectRevision    uint64 `json:"project_revision"`
