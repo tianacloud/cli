@@ -50,7 +50,6 @@ type CloudflareTargetSummary struct {
 	ShellStatus        string         `json:"shell_status,omitempty"`
 	ActiveDeploymentID string         `json:"active_deployment_id,omitempty"`
 	ProxyRoutes        []CFProxyRoute `json:"proxy_routes"`
-	TianaLoginEnabled  bool           `json:"tiana_login_enabled"`
 	AccountMismatch    bool           `json:"account_mismatch,omitempty"`
 }
 
@@ -58,31 +57,14 @@ type WebHostingResult struct {
 	WebID       string                   `json:"web_id"`
 	HostingMode string                   `json:"hosting_mode,omitempty"`
 	Cloudflare  *CloudflareTargetSummary `json:"cloudflare,omitempty"`
+	SelfHosted  json.RawMessage          `json:"self_hosted,omitempty"`
 }
 
-type WebCFInstallEntryRequest struct {
-	ProxyRoutes       []CFProxyRoute `json:"proxy_routes,omitempty"`
-	HasProxyRoutes    bool           `json:"-"`
-	TianaLoginEnabled *bool          `json:"tiana_login_enabled,omitempty"`
-	AuthTokenExport   bool           `json:"auth_token_export,omitempty"`
-}
-
-func (r WebCFInstallEntryRequest) MarshalJSON() ([]byte, error) {
-	payload := map[string]any{}
-	if r.HasProxyRoutes {
-		routes := r.ProxyRoutes
-		if routes == nil {
-			routes = []CFProxyRoute{}
-		}
-		payload["proxy_routes"] = routes
-	}
-	if r.TianaLoginEnabled != nil {
-		payload["tiana_login_enabled"] = *r.TianaLoginEnabled
-	}
-	if r.AuthTokenExport {
-		payload["auth_token_export"] = true
-	}
-	return json.Marshal(payload)
+type WebHostingEntryRequest struct {
+	CustomDomain      string          `json:"custom_domain,omitempty"`
+	ClearCustomDomain bool            `json:"clear_custom_domain,omitempty"`
+	ProxyRoutes       *[]CFProxyRoute `json:"proxy_routes,omitempty"`
+	AuthTokenExport   *bool           `json:"auth_token_export,omitempty"`
 }
 
 func (r Runner) CFStatus(ctx context.Context) (CloudflareStatus, *Error) {
@@ -136,14 +118,27 @@ func (r Runner) CFDisconnect(ctx context.Context) (CloudflareStatus, *Error) {
 	return status, nil
 }
 
-func (r Runner) WebHostingSet(ctx context.Context, webID, hostingMode string) (WebHostingResult, *Error) {
+func (r Runner) WebHostingSet(ctx context.Context, webID, mode, domain string) (WebHostingResult, *Error) {
+	body := map[string]string{"hosting_mode": mode}
+	if domain != "" {
+		body["custom_domain"] = domain
+	}
+	return r.webHostingUpdate(ctx, webID, "/hosting", body)
+}
+
+func (r Runner) WebHostingEntry(ctx context.Context, webID string, req WebHostingEntryRequest) (WebHostingResult, *Error) {
+	return r.webHostingUpdate(ctx, webID, "/hosting/entry", req)
+}
+
+func (r Runner) WebCFInstallEntry(ctx context.Context, webID string, req WebHostingEntryRequest) (WebHostingResult, *Error) {
+	return r.webHostingUpdate(ctx, webID, "/cf/install-entry", req)
+}
+
+func (r Runner) webHostingUpdate(ctx context.Context, webID, path string, body any) (WebHostingResult, *Error) {
 	if !appID(webID) {
 		return WebHostingResult{}, inputError("Provide a valid Web ID")
 	}
-	if hostingMode != "tiana_site" && hostingMode != "cloudflare" {
-		return WebHostingResult{}, inputError("--mode must be tiana_site or cloudflare")
-	}
-	res, e := r.boundRequest(ctx, "POST", "/api/v1/web-projects/"+url.PathEscape(webID)+"/hosting", map[string]string{"hosting_mode": hostingMode})
+	res, e := r.boundRequest(ctx, "POST", "/api/v1/web-projects/"+url.PathEscape(webID)+path, body)
 	if e != nil {
 		return WebHostingResult{}, e
 	}
@@ -154,17 +149,19 @@ func (r Runner) WebHostingSet(ctx context.Context, webID, hostingMode string) (W
 	return result, nil
 }
 
-func (r Runner) WebCFInstallEntry(ctx context.Context, webID string, req WebCFInstallEntryRequest) (WebHostingResult, *Error) {
+func (r Runner) WebHostingStatus(ctx context.Context, webID string) (json.RawMessage, *Error) {
 	if !appID(webID) {
-		return WebHostingResult{}, inputError("Provide a valid Web ID")
+		return nil, inputError("Provide a valid Web ID")
 	}
-	res, e := r.boundRequest(ctx, "POST", "/api/v1/web-projects/"+url.PathEscape(webID)+"/cf/install-entry", req)
+	res, e := r.boundRequest(ctx, "GET", "/api/v1/web-projects/"+url.PathEscape(webID)+"/hosting/status", nil)
 	if e != nil {
-		return WebHostingResult{}, e
+		return nil, e
 	}
-	var result WebHostingResult
-	if json.Unmarshal(res.Body, &result) != nil || result.WebID != webID {
-		return WebHostingResult{}, invalidWebResponse(res.RequestID)
+	var state struct {
+		HostingMode string `json:"hosting_mode"`
 	}
-	return result, nil
+	if json.Unmarshal(res.Body, &state) != nil || state.HostingMode == "" {
+		return nil, invalidWebResponse(res.RequestID)
+	}
+	return json.RawMessage(res.Body), nil
 }

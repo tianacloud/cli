@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -124,7 +125,7 @@ func TestWebCreateHostingAndCFCommands(t *testing.T) {
 
 	out.Reset()
 	diag.Reset()
-	if code := runCLI(context.Background(), []string{"web", "cf", "install-entry", "web-cf-1", "--proxy-route", "/api=fn-1", "--tiana-login", "--auth-token-export", "--json"}, strings.NewReader(""), &out, &diag); code != 0 {
+	if code := runCLI(context.Background(), []string{"web", "cf", "install-entry", "web-cf-1", "--proxy-route", "/api=fn-1", "--auth-token-export", "--json"}, strings.NewReader(""), &out, &diag); code != 0 {
 		t.Fatalf("install-entry 1 code=%d out=%s diag=%s", code, out.String(), diag.String())
 	}
 
@@ -137,7 +138,7 @@ func TestWebCreateHostingAndCFCommands(t *testing.T) {
 	if len(installPayloads) != 2 {
 		t.Fatalf("expected 2 install payloads, got %d", len(installPayloads))
 	}
-	if _, hasRoutes := installPayloads[0]["proxy_routes"]; !hasRoutes || installPayloads[0]["tiana_login_enabled"] != true || installPayloads[0]["auth_token_export"] != true {
+	if _, hasRoutes := installPayloads[0]["proxy_routes"]; !hasRoutes || installPayloads[0]["auth_token_export"] != true {
 		t.Fatalf("unexpected first install payload: %#v", installPayloads[0])
 	}
 	if routes, ok := installPayloads[1]["proxy_routes"].([]any); !ok || len(routes) != 0 {
@@ -217,5 +218,67 @@ func TestWebHostingSetInlineCloudflareOAuthHandoff(t *testing.T) {
 	diag.Reset()
 	if code := runCLI(context.Background(), []string{"web", "hosting", "set", "web-cf-1", "--mode", "cloudflare", "--no-open"}, strings.NewReader(""), &out, &diag); code != 0 || !connected || !strings.Contains(out.String(), "handoff") && !strings.Contains(out.String(), "https://console.tianacloud-staging.net/console/cf/connect?tx=cfoauth_deploy_1") {
 		t.Fatalf("expected interactive deploy to guide OAuth and complete, got code=%d connected=%v out=%s diag=%s", code, connected, out.String(), diag.String())
+	}
+}
+
+func TestSelfHostedCommands(t *testing.T) {
+	const web = "web-test"
+	requests := []struct {
+		args                      []string
+		path, body, reply, output string
+	}{
+		{[]string{"set", web, "--mode", "self_hosted"}, "hosting", `{"hosting_mode":"self_hosted"}`, `{"web_id":"web-test","hosting_mode":"self_hosted","self_hosted":{"preview_url":"https://preview-web-test.example.test","proxy_eip":"192.0.2.3"}}`, "192.0.2.3"},
+		{[]string{"set", web, "--mode", "self_hosted", "--domain", "app.example.test"}, "hosting", `{"hosting_mode":"self_hosted","custom_domain":"app.example.test"}`, `{"web_id":"web-test","self_hosted":{"production_url":"https://app.example.test"}}`, "https://app.example.test"},
+		{[]string{"entry", web, "--domain", "new.example.test"}, "hosting/entry", `{"custom_domain":"new.example.test"}`, `{"web_id":"web-test","cloudflare":{"production_url":"https://new.example.test"}}`, "https://new.example.test"},
+		{[]string{"entry", web, "--clear-domain", "--auth-token-export=false", "--clear-proxy-routes"}, "hosting/entry", `{"clear_custom_domain":true,"auth_token_export":false,"proxy_routes":[]}`, `{"web_id":"web-test"}`, web},
+		{[]string{"entry", web, "--proxy-route", "/api=fn-a", "--proxy-route", "/ws=fn-b"}, "hosting/entry", `{"proxy_routes":[{"prefix":"/api","function_instance_id":"fn-a"},{"prefix":"/ws","function_instance_id":"fn-b"}]}`, `{"web_id":"web-test"}`, web},
+		{[]string{"status", web}, "hosting/status", "", "{\"hosting_mode\":\"self_hosted\",\"dns_matched\":true,\"tls_ready\":false}", `"tls_ready":false`},
+	}
+	index := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if index >= len(requests) {
+			t.Errorf("unexpected request %s", r.URL)
+			w.WriteHeader(404)
+			return
+		}
+		test := requests[index]
+		index++
+		if r.URL.Path != "/api/v1/web-projects/"+web+"/"+test.path {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		if test.body == "" {
+			if r.Method != "GET" {
+				t.Error(r.Method)
+			}
+		} else {
+			if r.Method != "POST" {
+				t.Error(r.Method)
+			}
+			var got, want map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+				t.Error(err)
+			}
+			if err := json.Unmarshal([]byte(test.body), &want); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("body %v, want %v", got, want)
+			}
+		}
+		io.WriteString(w, test.reply)
+	}))
+	defer server.Close()
+	env := newTestEnv(t, server.URL)
+	saveTestCredential(t, server.URL, env.credentialsPath, "usr_test")
+	for _, test := range requests {
+		var out, diag bytes.Buffer
+		args := append([]string{"web", "hosting"}, test.args...)
+		args = append(args, "--json")
+		if code := runCLI(context.Background(), args, strings.NewReader(""), &out, &diag); code != 0 || !strings.Contains(out.String(), test.output) {
+			t.Fatalf("%v: %d %s %s", args, code, out.String(), diag.String())
+		}
+	}
+	if index != len(requests) {
+		t.Fatalf("got %d requests", index)
 	}
 }

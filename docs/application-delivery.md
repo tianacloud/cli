@@ -147,3 +147,18 @@ Installer and packaging tests require
 `npm ci --prefix packaging/npm --ignore-scripts` before
 `node --test packaging/*.test.mjs`. This installs the ZIP dependency without
 running the source template's release downloader.
+
+### Public hosting
+
+Use `tiana web hosting set WEB_ID --mode self_hosted --json` for the platform's
+edge nodes. The result includes the access-controlled preview URL and the EIP
+for the domain's A record. Use `--domain DOMAIN` during setup or register it
+later with `tiana web hosting entry WEB_ID --domain DOMAIN --json`. Check the
+observed DNS addresses and certificate readiness with `tiana web hosting status
+WEB_ID --json`. Clearing the domain with `--clear-domain` keeps the assigned EIP
+and preview URL.
+
+For Cloudflare Pages use `--mode cloudflare`. After binding a domain in Pages,
+register it with the same `hosting entry --domain` command. Both hosting modes
+support repeatable `--proxy-route PREFIX=FUNCTION_ID`, `--clear-proxy-routes`
+and `--auth-token-export=true|false`.

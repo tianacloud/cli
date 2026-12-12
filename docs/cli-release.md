@@ -376,3 +376,7 @@ connect a space's Cloudflare account, deploy edge Worker Shells, and manage
 Built-In Tiana Login and backend proxy routes. Also requires `--entry` when
 creating a database-bound WebApp. The main npm package and seven native packages
 use 1.0.39.
+
+## 1.0.40 self-hosted Web hosting
+
+Use `web hosting set WEB_ID --mode self_hosted` to allocate the preview and edge entry. The `hosting entry` command binds the domain, and `hosting status` reports DNS and certificate readiness. For Cloudflare Pages, `hosting entry --domain` records a custom domain already configured in the Pages project.

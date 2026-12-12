@@ -46,10 +46,10 @@ func newWebShareCommand(output, diagnostics io.Writer) *cli.Command {
 	}
 	return &cli.Command{Name: "share", Usage: "Inspect or change invitations to use this application", Action: groupAction, Commands: []*cli.Command{
 		{Name: "get", ArgsUsage: "WEB_ID", Flags: []cli.Flag{functionJSONFlag()}, Action: action},
-		{Name: "set", ArgsUsage: "WEB_ID", Usage: "Change one sharing setting; auto-approval applies to new requests", Flags: []cli.Flag{
+		{Name: "set", ArgsUsage: "WEB_ID", Usage: "Change one sharing setting", Flags: []cli.Flag{
 			functionJSONFlag(),
 			&cli.BoolFlag{Name: "enabled", Usage: "Enable or disable new invitations (--enabled=true/false)", Local: true},
-			&cli.BoolFlag{Name: "auto-approve", Usage: "Automatically approve new requests (--auto-approve=true/false); existing pending requests remain pending", Local: true},
+			&cli.BoolFlag{Name: "auto-approve", Usage: "Automatically approve eligible spaces when they apply or revisit a pending request (--auto-approve=true/false)", Local: true},
 			&cli.Uint64Flag{Name: "expected-revision", Usage: "Project revision returned by share get or the previous successful set", Local: true},
 		}, Action: action},
 	}}
