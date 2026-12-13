@@ -95,6 +95,10 @@ type UnifiedTemplate struct {
 	PreviewURL               string               `json:"preview_url,omitempty"`
 	RiskConfirmationRequired bool                 `json:"risk_confirmation_required,omitempty"`
 	Distribution             TemplateDistribution `json:"distribution"`
+	LatestVersion            string               `json:"latest_version,omitempty"`
+	PublicVersion            string               `json:"public_version,omitempty"`
+	ReviewState              string               `json:"review_state,omitempty"`
+	Restricted               bool                 `json:"restricted,omitempty"`
 	CurrentVersion           *TemplateVersion     `json:"current_version"`
 	Permissions              TemplatePermissions  `json:"permissions"`
 	Counters                 TemplateCounters     `json:"counters"`

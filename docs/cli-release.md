@@ -380,3 +380,10 @@ use 1.0.39.
 ## 1.0.40 self-hosted Web hosting
 
 Use `web hosting set WEB_ID --mode self_hosted` to allocate the preview and edge entry. The `hosting entry` command binds the domain, and `hosting status` reports DNS and certificate readiness. For Cloudflare Pages, `hosting entry --domain` records a custom domain already configured in the Pages project.
+
+## 1.0.41 Web template review status
+
+Use `web status-template TEMPLATE_ID --json` to compare the saved version with
+`public_version` before sharing a template across spaces. A public version of
+`"0"` means no version is public yet. The command also reports the latest
+version, review state and restricted sharing when provided by the service.

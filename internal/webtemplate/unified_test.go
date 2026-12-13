@@ -20,6 +20,29 @@ func TestUnifiedStatusPreservesStableIdentityAndVersion(t *testing.T) {
 	}
 }
 
+func TestTemplateStatusReportsPublicVersionDuringReview(t *testing.T) {
+	for _, public := range []string{"0", "1"} {
+		client, _ := fixtureShareClient(t, func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, `{"template_id":"template-one","distribution":{"share_enabled":true,"market_enabled":false},"latest_version":"2","public_version":"`+public+`","review_state":"pending","restricted":true}`)
+		})
+		result, err := client.TemplateStatus(t.Context(), "template-one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]any
+		if err := json.Unmarshal(data, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if fields["public_version"] != public || fields["latest_version"] != "2" || fields["review_state"] != "pending" || fields["restricted"] != true {
+			t.Fatalf("status: %s", data)
+		}
+	}
+}
+
 func TestUnifiedDistributionReturnsFixedReceipt(t *testing.T) {
 	for _, field := range []string{"share_enabled", "market_enabled"} {
 		t.Run(field, func(t *testing.T) {
