@@ -102,7 +102,7 @@ func TestWebCreateHostingAndCFCommands(t *testing.T) {
 			var req map[string]any
 			_ = json.Unmarshal(bodyBytes, &req)
 			installPayloads = append(installPayloads, req)
-			w.Write([]byte(`{"web_id":"web-cf-1","cloudflare":{"production_url":"https://tiana-web-cf-1.pages.dev","tiana_login_enabled":true}}`))
+			w.Write([]byte(`{"web_id":"web-cf-1","cloudflare":{"production_url":"https://tiana-web-cf-1.pages.dev"}}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.String())
 			w.WriteHeader(404)
