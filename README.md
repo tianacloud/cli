@@ -1033,3 +1033,26 @@ failed. The app version is not printed. A notification failure reports upload
 success separately and names the empty POST recovery path. Deploy MGR support
 before upgrading CLI. Existing data-plane publication receipt IDs and checksums
 remain unchanged; older/direct publishers must notify separately.
+
+### Scheduled functions
+
+Use `tiana cron create --name daily --schedule '0 9 * * *' --function reports`
+to call `POST /scheduled` at 09:00 in Asia/Shanghai. Set `--timezone UTC` or
+`--path /daily` as needed. Omit the function to save an unbound task.
+
+```sh
+tiana cron list --status unbound
+tiana cron bind daily --function reports
+tiana cron get daily
+tiana cron update daily --schedule '0 10 * * 1-5'
+tiana cron trigger daily --json
+tiana cron executions daily --since 24h --status failed
+tiana cron disable daily
+tiana cron enable daily
+tiana cron unbind daily
+tiana cron delete daily --yes
+```
+
+Use a task ID or exact name. All commands accept `--json`. Manual invocation
+waits for the Function response. Check the receipt before issuing another call.
+Deleting a Function also deletes its bound tasks. Unbind them first to keep them.

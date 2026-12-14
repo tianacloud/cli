@@ -185,6 +185,7 @@ func newCLICommand(input io.Reader, output, diagnostics io.Writer, sqlAction sql
 				}},
 			newGitCommand(input, output, diagnostics),
 			newFunctionCommand(input, output, diagnostics),
+			newCronCommand(input, output, diagnostics),
 			newThirdPartyServiceCommand(output, diagnostics),
 			newSecretsCommand(input, output, diagnostics),
 			newTokenCommand(output, diagnostics),
@@ -195,7 +196,7 @@ func newCLICommand(input io.Reader, output, diagnostics io.Writer, sqlAction sql
 	}
 	for _, command := range root.Commands {
 		switch command.Name {
-		case "web", "sqlite", "git", "file", "function", "third-party-service":
+		case "web", "sqlite", "git", "file", "function", "cron", "third-party-service":
 			command.Category = "Products"
 		}
 	}

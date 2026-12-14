@@ -41,7 +41,7 @@ func functionCommand(name, usage string, flags []cli.Flag, output, diagnostics i
 func runFunctionCommand(ctx context.Context, cmd *cli.Command, output, diagnostics io.Writer, action func(*functions.Client) (apppublish.Result, error)) error {
 	var err error
 	switch cmd.Name {
-	case "set", "save", "publish", "delete", "enable", "disable", "update":
+	case "set", "save", "publish", "delete", "enable", "disable", "update", "create", "bind", "unbind", "trigger":
 		var release func()
 		release, err = lockManagementMutation(ctx, diagnostics)
 		if err == nil {
@@ -292,6 +292,13 @@ func newFunctionDeleteCommand(input io.Reader, output, diagnostics io.Writer) *c
 		if !cmd.Bool("force") {
 			if cmd.Bool("json") || !isTerminal(input) {
 				return apppublish.Result{}, errors.New("deletion requires terminal confirmation or --force")
+			}
+			var tasks cronPage
+			if err := c.Request(ctx, "GET", functions.Path(i.ID)+"/cron-tasks", nil, &tasks); err != nil {
+				return apppublish.Result{}, err
+			}
+			for _, task := range tasks.Items {
+				fmt.Fprintf(diagnostics, "Also deletes scheduled task %q (%s)\n", safeDisplay(task.Name), safeDisplay(task.ID))
 			}
 			fmt.Fprintf(diagnostics, "Delete function %q (%s) and its artifacts? Source Git is kept. [y/N] ", safeDisplay(i.DisplayName), safeDisplay(i.ID))
 			accepted, err := readDeleteConfirmation(ctx, input.(*os.File))

@@ -610,3 +610,11 @@ Template source commands accept `--share-code` for restricted template access.
 Carry the supplied code only on the selected template source request; retain
 existing authentication and signed object download handling. Verify accepted and
 rejected source requests. Removing the flag affects restricted source access only.
+
+## Scheduled functions
+
+Cron commands share the pinned Function account and mutation lock. Resolve exact
+task names only within the active tenant and require an ID for ambiguous names.
+Trigger returns one synchronous receipt. Execution cursors retain the original
+time window. Check command JSON and the Function deletion confirmation in tests.
+Removing the commands leaves schedules active on the server.
