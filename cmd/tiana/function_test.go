@@ -153,7 +153,7 @@ func TestFunctionPublishAndRecoveryIdentity(t *testing.T) {
 						t.Errorf("lost identity: %v", body)
 					}
 					w.WriteHeader(202)
-					json.NewEncoder(w).Encode(map[string]string{"id": "42", "sequence": "7", "status": state, "error_code": "BUILD_FAILED"})
+					json.NewEncoder(w).Encode(map[string]string{"id": "42", "sequence": "7", "status": state, "error_code": "BUILD_FAILED", "error_stage": "go_build", "error_message": "./main.go:7:4: undefined: missing"})
 				default:
 					t.Errorf("unexpected request %s %s", r.Method, r.URL)
 					w.WriteHeader(404)
@@ -173,10 +173,66 @@ func TestFunctionPublishAndRecoveryIdentity(t *testing.T) {
 			if (code != 0) != (state == "failed") || posts != map[bool]int{true: 0, false: 1}[state == "same-commit"] {
 				t.Fatalf("code=%d posts=%d out=%s diag=%s", code, posts, out, diag)
 			}
+			if state == "failed" {
+				var got struct {
+					Status string
+					Error  struct{ Code, Message string }
+					Data   struct {
+						Build struct {
+							Message string `json:"error_message"`
+						}
+					}
+				}
+				if err := json.Unmarshal([]byte(out), &got); err != nil || got.Status != "failed" || got.Error.Code != "BUILD_FAILED" || got.Error.Message != "./main.go:7:4: undefined: missing" || got.Data.Build.Message != got.Error.Message {
+					t.Fatal(out)
+				}
+			}
 			if state == "queued" && !strings.Contains(out, `"status":"accepted"`) {
 				t.Fatal(out)
 			}
 			if state == "same-commit" && !strings.Contains(out, `"already_published":true`) {
+				t.Fatal(out)
+			}
+		})
+	}
+}
+
+func TestFunctionPublishRejectedOrUnconfirmed(t *testing.T) {
+	for _, status := range []int{400, 503} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method + " " + r.URL.Path {
+				case "GET /api/v1/instances/fn-demo":
+					w.Write([]byte(`{"id":"fn-demo","engine":"function"}`))
+				case "POST /api/v1/functions/fn-demo/builds":
+					w.WriteHeader(status)
+					if status == 400 {
+						w.Write([]byte(`{"error":{"code":"INVALID_SOURCE_COMMIT","message":"invalid commit","retryable":false}}`))
+					} else {
+						w.Write([]byte(`{"error":{"code":"FUNCTION_UNAVAILABLE","retryable":true}}`))
+					}
+				default:
+					t.Error(r.URL)
+					w.WriteHeader(404)
+				}
+			}))
+			defer server.Close()
+			env := newTestEnv(t, server.URL)
+			saveTestCredential(t, server.URL, env.credentialsPath, "usr_function")
+			args := []string{"publish", "fn-demo", "--commit", "ede4d5f", "--request-id", "req-original", "--wait"}
+			code, out, diag := runFunction(append(args, "--json")...)
+			if code == 0 || !strings.Contains(out, "req-original") {
+				t.Fatal(code, out, diag)
+			}
+			if status == 400 {
+				if !strings.Contains(out, `"status":"failed"`) || !strings.Contains(out, `"code":"INVALID_SOURCE_COMMIT"`) || !strings.Contains(out, "omit --commit") {
+					t.Fatal(out)
+				}
+				code, _, diag = runFunction(args...)
+				if code == 0 || !strings.Contains(diag, "40-character") || !strings.Contains(diag, "omit --commit") {
+					t.Fatal(code, diag)
+				}
+			} else if !strings.Contains(out, "FUNCTION_OUTCOME_PENDING") {
 				t.Fatal(out)
 			}
 		})

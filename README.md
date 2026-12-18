@@ -924,7 +924,11 @@ Multiple entry directories may share one module and produce separate binaries. R
 services may share one directory and publish independently. Saves modify only
 the specified files and use `Save source of <current service name>`.
 
-Saving does not compile. Publication builds the saved commit and takes effect at
+Saving does not compile. Pass the full 40-character Git SHA returned by the
+save, or omit `--commit` to read main. A short SHA or `HEAD` returns
+`INVALID_SOURCE_COMMIT` before a build is queued. For a failed build, inspect
+`error_stage` and `error_message` in the build history and use `function logs`
+for the full output. Publication builds the saved commit and takes effect at
 the next cold wake. A commit already
 published returns `already_published`. Keep the printed request ID and commit;
 recover an uncertain submission with those exact `--request-id` and `--commit`

@@ -92,6 +92,7 @@ type Submission struct {
 	Status       string `json:"status"`
 	ErrorStage   string `json:"error_stage,omitempty"`
 	ErrorCode    string `json:"error_code,omitempty"`
+	ErrorMessage string `json:"error_message,omitempty"`
 	ArtifactSize string `json:"artifact_size"`
 	CreatedAt    int64  `json:"created_at"`
 	FinishedAt   int64  `json:"finished_at,omitempty"`

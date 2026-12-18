@@ -203,7 +203,7 @@ func newFunctionEnabledCommand(enabled bool, output, diagnostics io.Writer) *cli
 }
 
 func newFunctionPublishCommand(output, diagnostics io.Writer) *cli.Command {
-	return functionCommand("publish", "Compile saved main-branch source and publish the resulting artifact", []cli.Flag{createWaitOption(), &cli.StringFlag{Name: "commit", Usage: "Saved source commit; omit to read main"}, &cli.StringFlag{Name: "request-id", Usage: "Reuse the original request ID after an uncertain response"}}, output, diagnostics, func(ctx context.Context, cmd *cli.Command, c *functions.Client, i authclient.Instance) (apppublish.Result, error) {
+	return functionCommand("publish", "Compile saved main-branch source and publish the resulting artifact", []cli.Flag{createWaitOption(), &cli.StringFlag{Name: "commit", Usage: "Full 40-character Git commit SHA. Omit to read main"}, &cli.StringFlag{Name: "request-id", Usage: "Reuse the original request ID after an uncertain response"}}, output, diagnostics, func(ctx context.Context, cmd *cli.Command, c *functions.Client, i authclient.Instance) (apppublish.Result, error) {
 		commit := cmd.String("commit")
 		if commit == "" {
 			source, err := c.Source(ctx, i.ID)
@@ -248,6 +248,16 @@ func newFunctionPublishCommand(output, diagnostics io.Writer) *cli.Command {
 		err := c.Request(ctx, "POST", functions.Path(i.ID)+"/builds", map[string]string{"source_commit": commit, "request_id": key}, &build)
 		result := apppublish.Result{Status: "accepted", Data: map[string]any{"instance_id": i.ID, "request_id": key, "source_commit": commit, "build": build}}
 		if err != nil {
+			var api *authclient.APIError
+			if errors.As(err, &api) && api.Status >= 400 && api.Status < 500 && api.Status != 408 {
+				failure := &apppublish.Error{Code: api.Code, Message: api.Message, RequestID: api.RequestID, ExitCode: 1}
+				if api.Code == "INVALID_SOURCE_COMMIT" {
+					failure.Message = "source_commit must be a full 40-character hexadecimal Git commit SHA. Short hashes and HEAD are not supported."
+					failure.NextAction = "Use the full SHA returned by source save, or omit --commit to publish main."
+				}
+				result.Status, result.Error = "failed", failure
+				return result, nil
+			}
 			result.Status = "unknown"
 			return result, err
 		}
@@ -260,6 +270,14 @@ func newFunctionPublishCommand(output, diagnostics io.Writer) *cli.Command {
 				result.Status = "succeeded"
 				if err != nil {
 					result.Status = "failed"
+					if build.ErrorCode != "" {
+						message := build.ErrorMessage
+						if message == "" {
+							message = err.Error()
+						}
+						result.Error = &apppublish.Error{Code: build.ErrorCode, Message: message, NextAction: fmt.Sprintf("Inspect the build log with tiana function logs %s --build %s", i.ID, build.ID), ExitCode: 1}
+						return result, nil
+					}
 				}
 				return result, err
 			}
