@@ -1060,3 +1060,14 @@ tiana cron delete daily --yes
 Use a task ID or exact name. All commands accept `--json`. Manual invocation
 waits for the Function response. Check the receipt before issuing another call.
 Deleting a Function also deletes its bound tasks. Unbind them first to keep them.
+
+### Issue feedback
+
+Send problem feedback or follow-up details to Tiana assistant using the active CLI account:
+
+```sh
+tiana feedback send --title "Deploy failed" --message-file feedback.txt --json
+tiana feedback send --chat CHAT_ID --message "Additional error details" --json
+```
+
+`tiana feedback send` supports `--message`/`-m`, `--message-file`/`-f`, or stdin, optional `--title` (up to 50 characters, for new chats), `--chat` (to append to an existing feedback chat), `--request-id` (for retrying an `unknown` send without creating duplicates), and `--json`. Successful responses return both the direct assistant chat URL (`chat_url`) and the WeChat Mini Program link (`mini_program_url`). Accounts currently switched to the official support space must switch to a regular space before submitting feedback.

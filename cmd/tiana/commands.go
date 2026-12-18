@@ -192,6 +192,7 @@ func newCLICommand(input io.Reader, output, diagnostics io.Writer, sqlAction sql
 			newCFCommand(output, diagnostics),
 			newWebCommand(input, output, diagnostics),
 			newFilesCommand(input, output, diagnostics),
+			newFeedbackCommand(input, output, diagnostics),
 		},
 	}
 	for _, command := range root.Commands {

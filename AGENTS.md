@@ -618,3 +618,17 @@ task names only within the active tenant and require an ID for ambiguous names.
 Trigger returns one synchronous receipt. Execution cursors retain the original
 time window. Check command JSON and the Function deletion confirmation in tests.
 Removing the commands leaves schedules active on the server.
+
+## Issue feedback
+
+`tiana feedback send` exchanges the pinned CLI account credential for a short-lived
+assistant Site session (`/api/v1/auth/site/transactions` -> `/_tiana/device-login`
+-> `/_tiana/session` + `/_tiana/function-connection`), syncs the caller profile,
+optionally creates a named chat, sends one message to Tiana assistant, and logs out
+the temporary Site session on exit. Default target IDs live in `internal/clientconfig`
+(`DefaultManagementOrigin` only unless `TIANA_FEEDBACK_WEB_ID` and
+`TIANA_FEEDBACK_FUNCTION_ID` are both set). Validate message/title bounds locally
+before network access, reject official-space accounts (`OFFICIAL_SPACE_NOT_SUPPORTED`),
+return `unknown` (exit 4) with preserved `request_id`/`chat_id` on uncertain
+message writes, and output both `chat_url` and `mini_program_url`. Removing the
+command leaves existing assistant chats untouched.
