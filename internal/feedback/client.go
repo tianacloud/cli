@@ -324,9 +324,9 @@ func parseHandoffURL(rawURL, webID string) (string, siteGrant, error) {
 func exchangeSiteSession(ctx context.Context, client *http.Client, appOrigin, webID string, grant siteGrant) (string, string, error) {
 	endpoint := fmt.Sprintf("%s/web/%s/_tiana/device-login", appOrigin, url.PathEscape(webID))
 	headers := map[string]string{
-		"Origin":              appOrigin,
+		"Origin":               appOrigin,
 		"X-Tiana-Device-Login": "1",
-		"Content-Type":        "application/json",
+		"Content-Type":         "application/json",
 	}
 	resp, body, err := doHTTPJSON(ctx, client, http.MethodPost, endpoint, headers, grant)
 	if err != nil {
