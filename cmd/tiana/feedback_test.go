@@ -9,8 +9,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/tianacloud/cli/internal/feedback"
+	"github.com/tianacloud/cli/internal/netconfig"
+	"github.com/tianacloud/cli/internal/testutil/proxypeer"
+	"github.com/tianacloud/cli/internal/testutil/sqlitepeer"
 )
 
 type cliFeedbackMock struct {
@@ -277,4 +283,49 @@ func TestFeedbackCommandValidationAndErrors(t *testing.T) {
 			t.Fatalf("unexpected unknown json: %+v", env)
 		}
 	})
+}
+
+func TestFeedbackDiagnoseGateway(t *testing.T) {
+	var cert []byte
+	cfg, calls := sqlitepeer.Gateway(t, nil, false, &cert)
+	peer := proxypeer.HTTP(t, cfg.Gateway.DialAddress, false)
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := netconfig.WithEnvironment(context.Background(), []string{"HTTPS_PROXY=" + strings.Replace(peer.URL, "://", "://user:PRIVATE_PASSWORD@", 1)})
+	var out, diag bytes.Buffer
+	args := []string{"--ca-file", ca, "feedback", "diagnose", "--endpoint", sqlitepeer.Endpoint + ":9443", "--json"}
+	code := runCLI(ctx, args, strings.NewReader(""), &out, &diag)
+	var result struct {
+		Status string
+		Data   feedback.Report
+	}
+	if code != 0 || diag.Len() != 0 || json.Unmarshal(out.Bytes(), &result) != nil || result.Status != "succeeded" || strings.Contains(out.String(), "PRIVATE_PASSWORD") || strings.Contains(out.String(), "127.0.0.1") {
+		t.Fatalf("code=%d out=%s diag=%s", code, &out, &diag)
+	}
+	r := result.Data
+	if r.CheckedAt.IsZero() || r.OS != runtime.GOOS || r.Arch != runtime.GOARCH || r.CLI != version || r.Target != "gateway" || r.Route != "http" || r.DNS != "proxy" || r.TLS != "TLS 1.3" || r.ALPN != "h2" || r.Failure != "" {
+		t.Fatalf("unexpected report: %+v", r)
+	}
+	if requests := peer.Requests(); len(requests) != 1 || requests[0].Address != sqlitepeer.Endpoint+":9443" || calls.Load() != 0 {
+		t.Fatalf("unexpected proxy requests or application traffic: %d %d", len(requests), calls.Load())
+	}
+}
+
+func TestFeedbackDiagnoseManagementAndInvalidEndpoint(t *testing.T) {
+	t.Setenv("TIANA_API_ORIGIN", "https://console.example.test")
+	ctx := netconfig.WithEnvironment(context.Background(), []string{"HTTPS_PROXY=bad://user:PRIVATE_PASSWORD@proxy.example.test"})
+	var out, diag bytes.Buffer
+	args := []string{"feedback", "diagnose", "--json"}
+	code := runCLI(ctx, args, strings.NewReader(""), &out, &diag)
+	if code != 0 || !strings.Contains(out.String(), `"target":"management"`) || !strings.Contains(out.String(), `"failure":"proxy_configuration"`) || strings.Contains(out.String()+diag.String(), "PRIVATE_PASSWORD") {
+		t.Fatalf("code=%d out=%s diag=%s", code, &out, &diag)
+	}
+	out.Reset()
+	args = append(args, "--endpoint", "https://PRIVATE_SECRET@"+sqlitepeer.Endpoint)
+	code = runCLI(ctx, args, strings.NewReader(""), &out, &diag)
+	if code != 2 || !strings.Contains(out.String(), "INVALID_INPUT") || strings.Contains(out.String()+diag.String(), "PRIVATE_SECRET") {
+		t.Fatalf("code=%d out=%s diag=%s", code, &out, &diag)
+	}
 }

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 
 	"github.com/tianacloud/cli/internal/apppublish"
 	"github.com/tianacloud/cli/internal/authclient"
+	"github.com/tianacloud/cli/internal/clientconfig"
 	"github.com/tianacloud/cli/internal/feedback"
 	"github.com/tianacloud/cli/internal/localfile"
 	"github.com/urfave/cli/v3"
@@ -33,12 +36,53 @@ func newFeedbackCommand(input io.Reader, output, diagnostics io.Writer) *cli.Com
 			return runFeedbackSend(ctx, cmd, input, output, diagnostics)
 		},
 	}
+	diagnose := &cli.Command{
+		Name:  "diagnose",
+		Usage: "Check management or Gateway connectivity without logging in or sending feedback",
+		Flags: []cli.Flag{
+			stringOption("endpoint", "Git or SQLite Endpoint hostname[:port] or HTTPS URL", ""),
+			boolOption("json", "Write a structured JSON result"),
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return runFeedbackDiagnose(ctx, cmd, output, diagnostics)
+		},
+	}
 	return &cli.Command{
 		Name:     "feedback",
-		Usage:    "Send problem feedback to Tiana assistant",
+		Usage:    "Diagnose connectivity or send feedback to Tiana assistant",
 		Action:   groupAction,
-		Commands: []*cli.Command{send},
+		Commands: []*cli.Command{send, diagnose},
 	}
+}
+
+func runFeedbackDiagnose(ctx context.Context, cmd *cli.Command, output, diagnostics io.Writer) error {
+	if cmd.NArg() != 0 {
+		return argumentFailure(ctx, cmd, "feedback diagnose does not accept positional arguments")
+	}
+	gateway := cmd.IsSet("endpoint")
+	var target *url.URL
+	if gateway {
+		host, port, err := parseSQLiteDirectEndpoint(cmd.String("endpoint"))
+		if err != nil {
+			return argumentFailure(ctx, cmd, err.Error())
+		}
+		target = &url.URL{Scheme: "https", Host: net.JoinHostPort(host, port)}
+	} else {
+		origin, err := authclient.ResolveOrigin(ctx)
+		if err != nil {
+			return argumentFailure(ctx, cmd, err.Error())
+		}
+		origin, err = clientconfig.ParseManagementOrigin(origin)
+		if err != nil {
+			return argumentFailure(ctx, cmd, err.Error())
+		}
+		target, _ = url.Parse(origin)
+	}
+	report := feedback.Diagnose(ctx, target, gateway, version)
+	if ctx.Err() != nil {
+		return statusError(130)
+	}
+	return statusError(writeAppResult(apppublish.Success(report), cmd.Bool("json"), output, diagnostics))
 }
 
 func runFeedbackSend(ctx context.Context, cmd *cli.Command, input io.Reader, output, diagnostics io.Writer) error {

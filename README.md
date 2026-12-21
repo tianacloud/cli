@@ -1063,6 +1063,29 @@ Deleting a Function also deletes its bound tasks. Unbind them first to keep them
 
 ### Issue feedback
 
+For network errors, run the probe in the same shell or sandbox as the failed command.
+Use the affected Git remote's host and port or the SQLite branch Endpoint. Without
+`--endpoint` the probe checks the configured HTTPS management origin.
+
+```sh
+tiana feedback diagnose --endpoint "$ENDPOINT" --json
+tiana feedback diagnose --json
+```
+
+The probe uses the CLI proxy and CA settings and stops at the TLS handshake.
+It requires no login, sends no feedback, and makes no application request.
+It reports the check time, OS, kernel, architecture, CLI version, route, DNS
+outcome, connection, TLS version, negotiated ALPN and leaf issuer and SHA-256
+fingerprint when available. DNS for proxied targets is delegated to the proxy.
+A direct route can still pass through a transparent intermediary.
+
+`status: "succeeded"` means the report was generated. Check `data.failure`
+for a network failure. For example, `alpn_h2` means the Gateway's TLS 1.3
+handshake completed without HTTP/2. For `certificate_verification`, certificate
+details describe the unverified peer. A successful handshake cannot confirm
+Git or SQL operations. Review the output for private details before including
+relevant findings in a message.
+
 Send problem feedback or follow-up details to Tiana assistant using the active CLI account:
 
 ```sh

@@ -35,7 +35,7 @@ func TestVersionSurface(t *testing.T) {
 	}
 }
 func TestPassiveUpdateScope(t *testing.T) {
-	for _, args := range [][]string{{"version", "check", "--json"}, {"git", "remote-helper", "origin", "url"}, {"connect", "--", "native"}, {"web", "list-template", "--json"}, {"__tiana_update_check"}, {"version"}, {"--version"}} {
+	for _, args := range [][]string{{"version", "check", "--json"}, {"git", "remote-helper", "origin", "url"}, {"connect", "--", "native"}, {"web", "list-template", "--json"}, {"feedback", "diagnose"}, {"__tiana_update_check"}, {"version"}, {"--version"}} {
 		if passiveUpdateAllowed(args) {
 			t.Fatalf("passive checks for %v", args)
 		}

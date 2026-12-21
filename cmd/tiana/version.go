@@ -78,6 +78,9 @@ func passiveUpdateAllowed(args []string) bool {
 		}
 		if command == "" && !strings.HasPrefix(arg, "-") {
 			command = arg
+			if command == "feedback" && i+1 < len(args) && args[i+1] == "diagnose" {
+				return false
+			}
 		}
 	}
 	if command == "" || command == "version" || command == "connect" || command == updateWorkerArgument {

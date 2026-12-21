@@ -632,3 +632,11 @@ before network access, reject official-space accounts (`OFFICIAL_SPACE_NOT_SUPPO
 return `unknown` (exit 4) with preserved `request_id`/`chat_id` on uncertain
 message writes, and output both `chat_url` and `mini_program_url`. Removing the
 command leaves existing assistant chats untouched.
+
+`tiana feedback diagnose` probes the configured HTTPS management origin or one
+Git/SQLite Endpoint. Bound the dial and verified handshake together to 10 seconds
+as in Git. Use invocation proxy and CA settings, with TLS 1.3 and h2 only for
+Gateway probes. Return partial observations for review on failure. Keep account
+state, application requests, proxy URLs, IPs and raw errors out of the probe.
+Verify missing ALPN, certificate rejection and proxy routing with local peers.
+Removing the command leaves feedback submission and stored chats unchanged.
