@@ -55,6 +55,7 @@ To start from a current Web template:
 
 ```sh
 tiana web list-template --json
+tiana web list-template --q 记账 --sort quality --limit 10 --json
 tiana web init-template TEMPLATE_ID --dir ./my-ledger --json
 ```
 
@@ -810,8 +811,11 @@ remove its retained local archive explicitly; no command replays it automaticall
 
 ```sh
 tiana web list-template --json
+tiana web list-template --q 记账 --sort quality --limit 10 --json
 tiana web init-template TEMPLATE_ID --dir ./my-ledger --json
 ```
+
+模板的 `quality_score` 是运营质量分，未评分时为 0。市场目录默认按安装次数排序，使用 `--sort quality` 时先按质量分降序，同分按市场安装次数、模板 ID 降序。翻页时保留原搜索与排序条件。
 
 CLI 从当前登录环境的 MGR 取得 15 分钟下载签名，校验 ZIP 的大小与 SHA-256，原样解压到指定的新目录。读取根部 metadata.json 和 README 后，Agent 按声明的文件替换变量、初始化 SQLite，再完成 Git、构建和 Web 发布。CLI 按 `template_id` 调用；如需固定版本可传入 `--version`。
 

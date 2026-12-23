@@ -76,6 +76,7 @@ func (a *TemplateAuthor) UnmarshalJSON(data []byte) error {
 }
 
 type UnifiedTemplate struct {
+	QualityScore             uint64               `json:"quality_score"`
 	TemplateID               string               `json:"template_id"`
 	OwnerTenantID            string               `json:"owner_tenant_id"`
 	SourceWebID              string               `json:"source_web_id"`
@@ -105,6 +106,26 @@ type UnifiedTemplate struct {
 	FirstPublishedAt         int64                `json:"first_published_at,omitempty"`
 	UpdatedAt                int64                `json:"updated_at"`
 }
+
+// Project the operator score alongside the fields used for template selection.
+func (t *UnifiedTemplate) UnmarshalJSON(data []byte) error {
+	type plain UnifiedTemplate
+	var value struct {
+		plain
+		Counters struct {
+			TemplateCounters
+			QualityScore uint64 `json:"quality_score,string"`
+		} `json:"counters"`
+	}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*t = UnifiedTemplate(value.plain)
+	t.Counters = value.Counters.TemplateCounters
+	t.QualityScore = value.Counters.QualityScore
+	return nil
+}
+
 type TemplateCounters struct {
 	ShareInstallCount  string `json:"share_install_count"`
 	MarketInstallCount string `json:"market_install_count"`
@@ -236,8 +257,8 @@ func (c Client) ListCatalog(ctx context.Context, channel, after, q, sort string,
 	if channel != "market" && channel != "share" {
 		return UnifiedPage{}, errors.New("channel must be market or share")
 	}
-	if sort != "" && sort != "downloads" && sort != "created_at" {
-		return UnifiedPage{}, errors.New("sort must be downloads or created_at")
+	if sort != "" && sort != "downloads" && sort != "created_at" && sort != "quality" {
+		return UnifiedPage{}, errors.New("sort must be downloads, created_at or quality")
 	}
 	if limit < 0 || limit > 100 {
 		return UnifiedPage{}, errors.New("template limit must be between 1 and 100")

@@ -217,12 +217,12 @@ func TestUnifiedSingleEntryCatalogStatusAndDeleteCommands(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/template-catalog":
-			if r.URL.Query().Get("channel") != "market" || r.URL.Query().Get("q") != "notes" {
+			if r.URL.Query().Get("channel") != "market" || r.URL.Query().Get("q") != "notes" || r.URL.Query().Get("sort") != "quality" {
 				t.Errorf("unexpected catalog query: %s", r.URL.RawQuery)
 			}
-			io.WriteString(w, `{"items":[{"template_id":"tpl-notes","source_web_id":"web-notes","display_name":"Notes","description":"unified notes","distribution":{"share_enabled":true,"market_enabled":true},"current_version":{"version":"1","has_source":true,"installable":true}}],"next_cursor":""}`)
+			io.WriteString(w, `{"items":[{"template_id":"tpl-notes","source_web_id":"web-notes","display_name":"Notes","description":"unified notes","counters":{"quality_score":"95","market_install_count":"7"},"distribution":{"share_enabled":true,"market_enabled":true},"current_version":{"version":"1","has_source":true,"installable":true}}],"next_cursor":""}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/templates" && r.URL.Query().Get("source_web_id") == "web-notes":
-			io.WriteString(w, `{"items":[{"template_id":"tpl-notes","source_web_id":"web-notes","display_name":"Notes","description":"unified notes","revision":"3","distribution":{"share_enabled":true,"market_enabled":false}}],"next_cursor":""}`)
+			io.WriteString(w, `{"items":[{"template_id":"tpl-notes","source_web_id":"web-notes","display_name":"Notes","description":"unified notes","counters":{"quality_score":"95","market_install_count":"7"},"revision":"3","distribution":{"share_enabled":true,"market_enabled":false}}],"next_cursor":""}`)
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/templates/tpl-notes":
 			io.WriteString(w, `{"template_id":"tpl-notes","request_id":"del-1","revision":"4","cleanup_job_id":9,"status":"deleted"}`)
 		default:
@@ -238,7 +238,7 @@ func TestUnifiedSingleEntryCatalogStatusAndDeleteCommands(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"web", "list-template", "--q", "notes", "--json"}, `"template_id":"tpl-notes"`},
+		{[]string{"web", "list-template", "--q", "notes", "--sort", "quality", "--json"}, `"quality_score":95`},
 		{[]string{"web", "status-share-template", "web-notes", "--json"}, `"template_id":"tpl-notes"`},
 		{[]string{"web", "delete-template", "tpl-notes", "--request-id", "del-1", "--expected-revision", "3", "--json"}, `"status":"deleted"`},
 	} {

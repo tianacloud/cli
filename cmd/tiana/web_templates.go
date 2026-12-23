@@ -53,7 +53,7 @@ func newWebTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			}
 			return statusError(writeAppResult(apppublish.Success(result), cmd.Bool("json"), output, diagnostics))
 		}},
-		{Name: "list-template", Usage: "Read the unified template market catalog", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("after", "Next-page cursor", ""), stringOption("q", "Search query", ""), stringOption("sort", "Sort order: downloads or created_at", ""), &cli.Uint64Flag{Name: "category-id", Usage: "Filter by template category ID", Local: true}, &cli.IntFlag{Name: "limit", Usage: "Maximum items per page (1-100)", Local: true}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+		{Name: "list-template", Usage: "Read the unified template market catalog", Flags: []cli.Flag{boolOption("json", "Write a structured JSON result"), stringOption("after", "Next-page cursor", ""), stringOption("q", "Search query", ""), stringOption("sort", "Sort order: downloads, created_at or quality", ""), &cli.Uint64Flag{Name: "category-id", Usage: "Filter by template category ID", Local: true}, &cli.IntFlag{Name: "limit", Usage: "Maximum items per page (1-100)", Local: true}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.NArg() != 0 {
 				return argumentFailure(ctx, cmd, "list-template does not accept positional arguments")
 			}
@@ -63,8 +63,8 @@ func newWebTemplateCommands(output, diagnostics io.Writer) []*cli.Command {
 			if cmd.IsSet("category-id") && cmd.Uint64("category-id") == 0 {
 				return argumentFailure(ctx, cmd, "--category-id must be positive")
 			}
-			if s := cmd.String("sort"); s != "" && s != "downloads" && s != "created_at" {
-				return argumentFailure(ctx, cmd, "--sort must be downloads or created_at")
+			if s := cmd.String("sort"); s != "" && s != "downloads" && s != "created_at" && s != "quality" {
+				return argumentFailure(ctx, cmd, "--sort must be downloads, created_at or quality")
 			}
 			client, err := pinnedTemplateClient(ctx, diagnostics)
 			if err != nil {
