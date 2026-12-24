@@ -246,8 +246,7 @@ root URL. Reject userinfo/query/fragment, aliases/IPs/bare IDs and invalid ports
 normalize DNS case/default 443. INSTANCE/branch conflict with direct mode. Original
 hostname stays SNI/CONNECT authority; TCP overrides never change logical identity.
 
-Native Git uses verified TLS 1.3/H2 CONNECT and a pre-200 barrier. One invocation
-establishes its selected direct/proxy route once: no replay or fallback. Preserve cancellation, flow control, half-close,
+Native Git uses verified TLS 1.3/H2 CONNECT and a pre-200 barrier. The selected direct/proxy route stays fixed across native and WSS attempts. Preserve cancellation, flow control, half-close,
 opaque bytes and native exit status. The launcher executes its sibling CLI rather
 than searching PATH. Failed/unknown pushes require remote inspection before retry.
 
@@ -640,3 +639,15 @@ Gateway probes. Return partial observations for review on failure. Keep account
 state, application requests, proxy URLs, IPs and raw errors out of the probe.
 Verify missing ALPN, certificate rejection and proxy routing with local peers.
 Removing the command leaves feedback submission and stored chats unchanged.
+
+## Native transport selection
+
+Snapshot TIANA_TRANSPORT per invocation. The default auto delegates to sdk-go's
+pre-acceptance protocol allowlist. wss selects the same Endpoint via verified
+HTTP/1.1 WebSocket directly. Apply only to native connections including Git,
+SQLite and the built-in Go helper. Preserve proxy routing, credentials, inner
+TLS/H2, the request ID and the write barrier. No speculative retries or replay.
+Expose the requested mode in Gateway diagnosis and the actual route in command
+diagnostics. Verify native and missing ALPN, proxy routes, manual selection,
+refusals, cancellation and Git object integrity. Ship only with an immutable
+sdk-go pin and a supporting Gateway. Roll back clients before the Gateway.

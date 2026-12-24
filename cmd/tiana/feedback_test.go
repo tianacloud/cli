@@ -305,7 +305,7 @@ func TestFeedbackDiagnoseGateway(t *testing.T) {
 		t.Fatalf("code=%d out=%s diag=%s", code, &out, &diag)
 	}
 	r := result.Data
-	if r.CheckedAt.IsZero() || r.OS != runtime.GOOS || r.Arch != runtime.GOARCH || r.CLI != version || r.Target != "gateway" || r.Route != "http" || r.DNS != "proxy" || r.TLS != "TLS 1.3" || r.ALPN != "h2" || r.Failure != "" {
+	if r.CheckedAt.IsZero() || r.OS != runtime.GOOS || r.Arch != runtime.GOARCH || r.CLI != version || r.Target != "gateway" || r.TransportMode != "auto" || r.Route != "http" || r.DNS != "proxy" || r.TLS != "TLS 1.3" || r.ALPN != "h2" || r.Failure != "" {
 		t.Fatalf("unexpected report: %+v", r)
 	}
 	if requests := peer.Requests(); len(requests) != 1 || requests[0].Address != sqlitepeer.Endpoint+":9443" || calls.Load() != 0 {

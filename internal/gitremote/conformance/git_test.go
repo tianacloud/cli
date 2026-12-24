@@ -29,6 +29,8 @@ import (
 
 	"github.com/tianacloud/cli/internal/authclient"
 	"github.com/tianacloud/cli/internal/testutil/proxypeer"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/websocket"
 )
 
 type flushWriter struct{ http.ResponseWriter }
@@ -42,7 +44,7 @@ func (w flushWriter) Write(p []byte) (int, error) {
 // The fixture exercises real TLS 1.3/H2 regular CONNECT and real Git. It is
 // explicitly not a deployed Gateway/Control/Agent acceptance test.
 func TestNativeGitOverConnect(t *testing.T) {
-	for _, route := range []string{"direct", "http", "socks5h"} {
+	for _, route := range []string{"direct", "http", "socks5h", "http-wss", "socks5h-wss", "no-alpn", "forced-wss", "envoy-404"} {
 		t.Run(route, func(t *testing.T) { testNativeGitOverConnect(t, route) })
 	}
 }
@@ -217,9 +219,49 @@ func testNativeGitOverConnect(t *testing.T, route string) {
 	}
 
 	address := server.Listener.Addr().String()
-	if route != "direct" {
+	if route == "no-alpn" || route == "envoy-404" || strings.HasSuffix(route, "-wss") {
+		if route == "forced-wss" {
+			baseEnv = append(baseEnv, "TIANA_TRANSPORT=wss")
+		}
+		wsServer := websocket.Server{
+			Handshake: func(c *websocket.Config, r *http.Request) error {
+				c.Origin = r.URL
+				if r.URL.Path != "/v1/tunnel" || len(c.Protocol) != 1 || c.Protocol[0] != "tiana-tunnel-v1" || r.Header.Get("Proxy-Authorization") != "" {
+					t.Error("outer handshake or credential leak")
+				}
+				return nil
+			},
+			Handler: func(ws *websocket.Conn) {
+				ws.PayloadType = websocket.BinaryFrame
+				inner := tls.Server(ws, server.TLS)
+				if inner.Handshake() != nil {
+					return
+				}
+				(&http2.Server{}).ServeConn(inner, &http2.ServeConnOpts{Handler: server.Config.Handler, Context: context.WithValue(context.Background(), connectionKey{}, inner)})
+			},
+		}
+		upgrade := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if route == "envoy-404" && r.ProtoMajor == 2 && r.Method == "CONNECT" {
+				w.Header()["Content-Length"] = nil
+				w.Header().Set("Server", "envoy")
+				w.WriteHeader(404)
+				return
+			}
+			wsServer.ServeHTTP(w, r)
+		}))
+		upgrade.TLS = server.TLS.Clone()
+		upgrade.TLS.NextProtos = []string{}
+		if route == "envoy-404" {
+			upgrade.EnableHTTP2 = true
+			upgrade.TLS.NextProtos = []string{"h2", "http/1.1"}
+		}
+		upgrade.StartTLS()
+		defer upgrade.Close()
+		address = upgrade.Listener.Addr().String()
+	}
+	if route == "http" || route == "http-wss" || strings.HasPrefix(route, "socks5h") {
 		var peer *proxypeer.Proxy
-		if route == "socks5h" {
+		if strings.HasPrefix(route, "socks5h") {
 			peer = proxypeer.SOCKS(t, address, false)
 		} else {
 			peer = proxypeer.HTTP(t, address, false)
@@ -256,7 +298,11 @@ func testNativeGitOverConnect(t *testing.T, route string) {
 		t.Fatal(err)
 	}
 	// Incompressible content exceeds both copy buffers and H2 flow-control windows.
-	blob := make([]byte, 1024*1024)
+	size := 1024 * 1024
+	if route == "no-alpn" {
+		size *= 4
+	}
+	blob := make([]byte, size)
 	if _, err := rand.Read(blob); err != nil {
 		t.Fatal(err)
 	}
@@ -294,6 +340,8 @@ func testNativeGitOverConnect(t *testing.T, route string) {
 	}
 	must("-C", client, "push", "--force-with-lease=main:"+first, "origin", second+":refs/heads/main")
 	must("-C", clone, "fetch", "origin")
+	must("-C", clone, "fsck", "--full")
+	must("-C", repository, "fsck", "--full")
 	if got := must("-C", clone, "rev-parse", "origin/main"); got != second {
 		t.Fatal("fetch mismatch")
 	}

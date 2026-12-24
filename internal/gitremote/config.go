@@ -2,7 +2,7 @@ package gitremote
 
 import (
 	"context"
-	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
 	"net"
@@ -20,13 +20,13 @@ import (
 
 type config struct {
 	address string
-	tls     *tls.Config
+	roots   *x509.CertPool
 	token   *supervisor.SecretToken
 	network *outbound.Policy
 }
 
 func configurationWithContext(ctx context.Context, repo supervisor.Endpoint) (config, error) {
-	c := config{address: net.JoinHostPort(repo.Hostname(), repo.Port()), tls: &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, NextProtos: []string{"h2"}, ServerName: repo.Hostname()}}
+	c := config{address: net.JoinHostPort(repo.Hostname(), repo.Port())}
 	if address, ok := os.LookupEnv("TIANA_GATEWAY_ADDRESS"); ok {
 		host, port, err := net.SplitHostPort(address)
 		n, e := strconv.Atoi(port)
@@ -36,17 +36,17 @@ func configurationWithContext(ctx context.Context, repo supervisor.Endpoint) (co
 		c.address = address
 	}
 	if trust := clientconfig.FromContext(ctx); trust != nil {
-		c.tls.RootCAs = trust.Roots
+		c.roots = trust.Roots
 	} else {
 		trust, err := clientconfig.Load(os.Getenv("TIANA_CA_FILE"))
 		if err != nil {
 			return c, err
 		}
-		c.tls.RootCAs = trust.Roots
+		c.roots = trust.Roots
 	}
 
 	var err error
-	c.network, err = netconfig.PolicyWithRoots(ctx, c.tls.RootCAs)
+	c.network, err = netconfig.PolicyWithRoots(ctx, c.roots)
 	if err != nil {
 		return c, err
 	}

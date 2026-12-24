@@ -204,6 +204,10 @@ func executeSQLite(ctx context.Context, o sqliteOptions, input io.Reader, output
 	if config == nil {
 		resolved := sqlitecli.SDKConfig(endpoint, port, token, roots, o.timeout)
 		resolved.Gateway.Network = network
+		if err := netconfig.Native(ctx, &resolved.Gateway); err != nil {
+			fmt.Fprintln(diagnostics, "tiana:", err)
+			return 2
+		}
 		config = &resolved
 	}
 	client := sqlitecli.NewClient(*config, o.timeout)

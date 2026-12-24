@@ -10,6 +10,7 @@ import (
 
 	"github.com/tianacloud/cli/internal/clientconfig"
 	"github.com/tianacloud/cli/internal/testutil/proxypeer"
+	tiana "github.com/tianacloud/sdk-go"
 )
 
 func TestEnvironmentSnapshotAndHelperSeparation(t *testing.T) {
@@ -105,6 +106,19 @@ func TestHTTPTransportUsesSpecificProxyWithoutFallback(t *testing.T) {
 		}
 		if (err != nil) != reject || len(primary.Requests()) != 1 || len(fallback.Requests()) != 0 {
 			t.Fatalf("scheme-specific proxy priority/fallback: reject=%t err=%v primary=%d fallback=%d", reject, err, len(primary.Requests()), len(fallback.Requests()))
+		}
+	}
+}
+
+func TestNativeChoicePropagatesOnlyToHelper(t *testing.T) {
+	for _, value := range []string{"", "auto", "wss", "unknown"} {
+		ctx := WithEnvironment(context.Background(), []string{"TIANA_TRANSPORT=" + value})
+		helper := WithEnvironment(context.Background(), HelperEnvironment(ctx, []string{"TIANA_TRANSPORT=stale"}))
+		for _, c := range []context.Context{ctx, helper} {
+			var config tiana.Config
+			if err := Native(c, &config); (err != nil) != (value == "unknown") || config.ForceWSS != (value == "wss") {
+				t.Fatalf("mode %q, err=%v", value, err)
+			}
 		}
 	}
 }

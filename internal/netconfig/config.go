@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,11 +15,14 @@ import (
 	"sync"
 
 	"github.com/tianacloud/cli/internal/clientconfig"
+	"github.com/tianacloud/cli/internal/diagnostics"
+	tiana "github.com/tianacloud/sdk-go"
 	"github.com/tianacloud/sdk-go/outbound"
 )
 
 type key struct{}
 type snapshot struct {
+	transport  string
 	config     outbound.Config
 	once       sync.Once
 	policy     *outbound.Policy
@@ -26,7 +31,7 @@ type snapshot struct {
 	transports []*http.Transport
 }
 
-// WithEnvironment snapshots only reviewed proxy settings. It is lazy: local
+// WithEnvironment snapshots reviewed routing and native transport settings. It is lazy: local
 // commands do not validate or initialize networking. Existing snapshots win.
 func WithEnvironment(ctx context.Context, environment []string) context.Context {
 	if _, ok := ctx.Value(key{}).(*snapshot); ok {
@@ -42,7 +47,7 @@ func WithEnvironment(ctx context.Context, environment []string) context.Context 
 			name = strings.ToUpper(name)
 		}
 		switch name {
-		case "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy", "REQUEST_METHOD":
+		case "TIANA_TRANSPORT", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy", "REQUEST_METHOD":
 			if _, seen := values[name]; !seen || (runtime.GOOS == "windows" && values[name] == "") {
 				values[name] = value
 			}
@@ -54,7 +59,7 @@ func WithEnvironment(ctx context.Context, environment []string) context.Context 
 		}
 		return values[b]
 	}
-	s := &snapshot{config: outbound.Config{HTTPProxy: get("HTTP_PROXY", "http_proxy"), HTTPSProxy: get("HTTPS_PROXY", "https_proxy"), AllProxy: get("ALL_PROXY", "all_proxy"), NoProxy: get("NO_PROXY", "no_proxy"), CGI: values["REQUEST_METHOD"] != ""}}
+	s := &snapshot{transport: values["TIANA_TRANSPORT"], config: outbound.Config{HTTPProxy: get("HTTP_PROXY", "http_proxy"), HTTPSProxy: get("HTTPS_PROXY", "https_proxy"), AllProxy: get("ALL_PROXY", "all_proxy"), NoProxy: get("NO_PROXY", "no_proxy"), CGI: values["REQUEST_METHOD"] != ""}}
 	return context.WithValue(ctx, key{}, s)
 }
 
@@ -121,7 +126,7 @@ func HelperEnvironment(ctx context.Context, base []string) []string {
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(name) {
-		case "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "REQUEST_METHOD":
+		case "TIANA_TRANSPORT", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "REQUEST_METHOD":
 			continue
 		}
 		result = append(result, entry)
@@ -131,8 +136,42 @@ func HelperEnvironment(ctx context.Context, base []string) []string {
 			result = append(result, entry.name+"="+entry.value)
 		}
 	}
+	if s.transport != "" {
+		result = append(result, "TIANA_TRANSPORT="+s.transport)
+	}
 	if s.config.CGI {
 		result = append(result, "REQUEST_METHOD=1")
 	}
 	return result
+}
+
+// TransportMode exposes only the requested mode, never raw environment data.
+func TransportMode(ctx context.Context) string {
+	switch state(ctx).transport {
+	case "", "auto":
+		return "auto"
+	case "wss":
+		return "wss"
+	default:
+		return "invalid"
+	}
+}
+
+// Native applies to regular CONNECT only. Management and Fetch keep their routes.
+func Native(ctx context.Context, cfg *tiana.Config) error {
+	switch TransportMode(ctx) {
+	case "auto":
+		cfg.ForceWSS = false
+	case "wss":
+		cfg.ForceWSS = true
+	default:
+		return errors.New("TIANA_TRANSPORT must be auto or wss")
+	}
+	cfg.OnTransport = func(route, reason string) {
+		if reason == "" {
+			reason = "default"
+		}
+		fmt.Fprintf(diagnostics.Writer(ctx), "Native transport: %s (%s)\n", route, reason)
+	}
+	return nil
 }

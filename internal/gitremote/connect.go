@@ -2,169 +2,87 @@ package gitremote
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/tls"
-	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
-	"net/url"
-	"sync/atomic"
-	"time"
 
 	"github.com/tianacloud/cli/internal/diagnostics"
+	"github.com/tianacloud/cli/internal/netconfig"
 	"github.com/tianacloud/cli/internal/supervisor"
+	tiana "github.com/tianacloud/sdk-go"
 	"github.com/tianacloud/sdk-go/outbound"
 )
 
-type httpTunnel struct {
-	io.ReadCloser
-	writer    *io.PipeWriter
-	reader    *io.PipeReader
-	cancel    context.CancelFunc
-	transport *http.Transport
-	conn      net.Conn
-	requestID string
+type gitTunnel struct {
+	*tiana.Tunnel
+	client *tiana.Client
 }
 
-func (t *httpTunnel) RequestID() string { return t.requestID }
-
-func (t *httpTunnel) Write(p []byte) (int, error) { return t.writer.Write(p) }
-func (t *httpTunnel) CloseWrite() error           { return t.writer.Close() }
-func (t *httpTunnel) Close() error {
-	t.cancel()
-	t.writer.Close()
-	t.reader.Close()
-	t.ReadCloser.Close()
-	t.transport.CloseIdleConnections()
-	return t.conn.Close()
+func (t *gitTunnel) RequestID() string { return t.Metadata().RequestID }
+func (t *gitTunnel) Close() error {
+	_ = t.Tunnel.Close()
+	return t.client.Close()
 }
 
-func connect(ctx context.Context, repo supervisor.Endpoint) (result tunnel, err error) {
-	config, err := configurationWithContext(ctx, repo)
+func connect(ctx context.Context, repo supervisor.Endpoint) (tunnel, error) {
+	cfg, err := configurationWithContext(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
-	if config.token != nil {
-		defer config.token.Destroy()
-	}
-	random := make([]byte, 18)
-	if _, err = rand.Read(random); err != nil {
-		return nil, errors.New("request ID generation failed")
-	}
-	requestID := "req-" + base64.RawURLEncoding.EncodeToString(random)
-	diagnostics.Write(ctx, "git", requestID)
-	if identity, ok := ctx.Value(requestIdentityKey{}).(*requestIdentity); ok {
-		identity.set(requestID)
-	}
-	defer func() {
+	var token *tiana.Token
+	if cfg.token != nil {
+		defer cfg.token.Destroy()
+		token, err = tiana.NewToken(string(cfg.token.BytesForHandoff()))
 		if err != nil {
-			err = gitConnectionError(err, requestID)
+			return nil, err
 		}
-	}()
-	ctx, cancel := context.WithCancel(ctx)
-	reader, writer := io.Pipe()
-	dialCtx, stop := context.WithTimeout(ctx, 10*time.Second)
-	raw, err := config.network.DialTunnel(dialCtx, outbound.Target{URL: &url.URL{Scheme: "https", Host: net.JoinHostPort(repo.Hostname(), repo.Port())}, DialAddress: config.address})
-	if err != nil {
-		stop()
-		cancel()
-		reader.Close()
-		writer.Close()
-		var proxyError *outbound.Error
-		if errors.As(err, &proxyError) {
-			return nil, proxyError
-		}
-		var dnsError *net.DNSError
-		if errors.As(err, &dnsError) {
-			return nil, errors.New("Gateway DNS resolution failed")
-		}
-		if errors.Is(err, connectionRefused) {
-			return nil, errors.New("Gateway TCP connection refused")
-		}
-		return nil, errors.New("Gateway TCP connection failed")
 	}
-	connection := tls.Client(raw, config.tls)
-	err = connection.HandshakeContext(dialCtx)
-	stop()
-	if err != nil || connection.ConnectionState().NegotiatedProtocol != "h2" {
-		connection.Close()
-		cancel()
-		reader.Close()
-		writer.Close()
-		return nil, errors.New("Gateway TLS verification/handshake or HTTP/2 negotiation failed")
-	}
-	var dialed atomic.Bool
-	transport := &http.Transport{
-		ForceAttemptHTTP2: true, DisableCompression: true, MaxResponseHeaderBytes: 16 * 1024,
-		// Own exactly one pre-established TLS connection. No second proxy, dial,
-		// HTTP/1 fallback, or pool shared with another operation.
-		DialTLSContext: func(context.Context, string, string) (net.Conn, error) {
-			if dialed.Swap(true) {
-				return nil, errors.New("Git tunnel reconnection is disabled")
+	var requestID string
+	settings := tiana.Config{Endpoint: repo.Hostname(), Port: repo.Port(), RootCAs: cfg.roots, Network: cfg.network, DialAddress: cfg.address, Token: token,
+		OnRequestID: func(id string) {
+			requestID = id
+			diagnostics.Write(ctx, "git", id)
+			if identity, ok := ctx.Value(requestIdentityKey{}).(*requestIdentity); ok {
+				identity.set(id)
 			}
-			return connection, nil
-		},
+		}}
+	if err := netconfig.Native(ctx, &settings); err != nil {
+		return nil, err
 	}
-
-	success := false
-	defer func() {
-		if !success {
-			cancel()
-			writer.Close()
-			reader.Close()
-			transport.CloseIdleConnections()
-			if connection != nil {
-				connection.Close()
-			}
-		}
-	}()
-	authority := net.JoinHostPort(repo.Hostname(), "443")
-	request := (&http.Request{Method: http.MethodConnect, URL: &url.URL{Scheme: "https", Host: authority}, Host: authority, Header: make(http.Header), Body: reader, ContentLength: -1}).WithContext(ctx)
-	request.Header.Set("Tiana-Tunnel-Version", "1")
-	request.Header.Set("Tiana-Database-Protocol", "git")
-	request.Header.Set("Tiana-Request-Id", requestID)
-	request.Header["User-Agent"] = nil
-	if config.token != nil {
-		request.Header.Set("Proxy-Authorization", "Bearer "+string(config.token.BytesForHandoff()))
-	}
-	// RoundTrip returns on response HEADERS while request Body remains open.
-	// The pipe cannot yield any native DATA until this response is validated.
-	// HTTP Transport's header timeout starts after upload EOF, which cannot
-	// happen before CONNECT 200. Bound setup on the owned socket instead.
-	if err := connection.SetDeadline(time.Now().Add(60 * time.Second)); err != nil {
-		return nil, errors.New("cannot set CONNECT deadline")
-	}
-	response, err := transport.RoundTrip(request)
+	client, err := tiana.NewClient(settings)
 	if err != nil {
-		return nil, errors.New("Gateway CONNECT failed")
+		return nil, err
 	}
-	if response.StatusCode != 200 {
-		response.Body.Close()
-		return nil, fmt.Errorf("Gateway CONNECT rejected (HTTP %d)", response.StatusCode)
+	stream, err := client.Connect(ctx, tiana.Git)
+	if err != nil {
+		_ = client.Close()
+		return nil, gitConnectionError(connectError(err), requestID)
 	}
-	valid := validSuccess(response, requestID)
-	if !valid {
-		response.Body.Close()
-		return nil, errors.New("invalid Gateway CONNECT success envelope")
-	}
-	if err := connection.SetDeadline(time.Time{}); err != nil {
-		response.Body.Close()
-		return nil, errors.New("cannot clear CONNECT deadline")
-	}
-	success = true
-	return &httpTunnel{ReadCloser: response.Body, writer: writer, reader: reader, cancel: cancel, transport: transport, conn: connection, requestID: requestID}, nil
+	return &gitTunnel{stream, client}, nil
 }
 
-func validSuccess(response *http.Response, requestID string) bool {
-	valid := response.StatusCode == 200 && response.ProtoMajor == 2 && len(response.Header) == 3
-	for name, want := range map[string]string{"Tiana-Tunnel-Version": "1", "Tiana-Request-Id": requestID} {
-		values := response.Header.Values(name)
-		valid = valid && len(values) == 1 && values[0] == want
+func connectError(err error) error {
+	var proxy *outbound.Error
+	var dns *net.DNSError
+	var e *tiana.Error
+	switch {
+	case errors.As(err, &proxy):
+		return proxy
+	case errors.As(err, &dns):
+		return errors.New("Gateway DNS resolution failed")
+	case errors.Is(err, connectionRefused):
+		return errors.New("Gateway TCP connection refused")
+	case errors.As(err, &e):
+		switch e.Kind {
+		case tiana.Gateway:
+			return fmt.Errorf("Gateway CONNECT rejected (HTTP %d)", e.Status)
+		case tiana.TCP:
+			return errors.New("Gateway TCP connection failed")
+		case tiana.TLS:
+			return fmt.Errorf("Gateway TLS verification/handshake or HTTP/2 negotiation failed: %w", err)
+		case tiana.Response:
+			return errors.New("invalid Gateway CONNECT success envelope")
+		}
 	}
-	modes := response.Header.Values("Tiana-Auth-Mode")
-	valid = valid && len(modes) == 1 && (modes[0] == "DISABLED" || modes[0] == "TOKEN_REQUIRED")
-	return valid
+	return err
 }

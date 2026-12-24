@@ -18,7 +18,7 @@ func TestGlobalTrustOverridesEnvironmentWithoutMutation(t *testing.T) {
 	os.Unsetenv("TIANA_TOKEN_FILE")
 	roots := x509.NewCertPool()
 	c, err := configurationWithContext(clientconfig.WithTrust(context.Background(), &clientconfig.Trust{Roots: roots}), testRepo(t))
-	if err != nil || c.tls.RootCAs != roots || c.tls.InsecureSkipVerify {
+	if err != nil || c.roots != roots {
 		t.Fatal("global trust not applied", err)
 	}
 	if os.Getenv("TIANA_CA_FILE") != "/missing/ca" {

@@ -82,8 +82,9 @@ is mandatory for Git, including builds with the legacy SQLD development TLS flag
 System trust roots plus the optional CA are used. TCP uses the published port or
 override; SNI uses Endpoint hostname; CONNECT authority uses hostname:443.
 The selected proxy establishes one outer tunnel before that target TLS session.
-Both SOCKS schemes resolve target DNS at the proxy. No fallback or retry is added,
-and proxy credentials never enter the inner Gateway or Git stream.
+Both SOCKS schemes resolve target DNS at the proxy. The Go SDK selects the
+native transport under the same proxy policy. See [transport selection](../../README.md#native-transport).
+Proxy credentials never enter the inner Gateway or Git stream.
 
 ## Protocol and validation
 
@@ -93,7 +94,7 @@ relays native Git bytes. Commands are bounded to 4096 bytes. Buffered stdin is
 preserved, client EOF half-closes and drains, and remote EOF ends the command
 without waiting for stdin closure. Setup has separate 10-second dial/TLS and
 60-second CONNECT deadlines; transfers are not capped by those setup deadlines.
-No automatic reconnect/replay, HTTP fallback, stateless-connect or upload-archive.
+Accepted sessions are never replayed. No stateless-connect or upload-archive.
 An interrupted push can have an unknown outcome and returns failure.
 
 ```sh

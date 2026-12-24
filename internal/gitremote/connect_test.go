@@ -3,12 +3,12 @@ package gitremote
 import (
 	"context"
 	"net"
-	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/tianacloud/cli/internal/clientconfig"
+	"github.com/tianacloud/cli/internal/netconfig"
 	"github.com/tianacloud/cli/internal/supervisor"
 )
 
@@ -17,7 +17,7 @@ func TestGitConnectReportsPreNetworkFailureStage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := clientconfig.WithTrust(context.Background(), &clientconfig.Trust{})
+	ctx := clientconfig.WithTrust(netconfig.WithEnvironment(context.Background(), nil), &clientconfig.Trust{})
 	t.Setenv("TIANA_TOKEN", "tia_"+strings.Repeat("A", 44))
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -37,40 +37,22 @@ func TestGitConnectReportsPreNetworkFailureStage(t *testing.T) {
 		{"tcp_refused", net.JoinHostPort("127.0.0.1", strconv.Itoa(closedPort)), "Gateway TCP connection refused"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
+			if scenario.name == "dns" {
+				// Exercise the DNS classification independently of resolver latency.
+				previous := net.DefaultResolver
+				t.Cleanup(func() { net.DefaultResolver = previous })
+				net.DefaultResolver = &net.Resolver{
+					PreferGo: true,
+					Dial: func(context.Context, string, string) (net.Conn, error) {
+						return nil, &net.DNSError{Err: "no such host", IsNotFound: true}
+					},
+				}
+			}
 			t.Setenv("TIANA_GATEWAY_ADDRESS", scenario.address)
 			_, err := connect(ctx, endpoint)
 			if err == nil || !strings.Contains(err.Error(), scenario.want) || !strings.Contains(err.Error(), "request ID req-") {
 				t.Fatalf("Git connection diagnostic=%v, want %q and request ID", err, scenario.want)
 			}
 		})
-	}
-}
-
-func TestClosedConnectEnvelope(t *testing.T) {
-	valid := func() *http.Response {
-		return &http.Response{StatusCode: 200, ProtoMajor: 2, Header: http.Header{"Tiana-Tunnel-Version": []string{"1"}, "Tiana-Request-Id": []string{"req-test"}, "Tiana-Auth-Mode": []string{"DISABLED"}}}
-	}
-	if !validSuccess(valid(), "req-test") {
-		t.Fatal("valid envelope rejected")
-	}
-	for _, mutate := range []func(*http.Response){
-		func(r *http.Response) { r.ProtoMajor = 1 },
-		func(r *http.Response) { r.StatusCode = 204 },
-		func(r *http.Response) { r.Header.Set("Unexpected", "value") },
-		func(r *http.Response) { r.Header.Add("Tiana-Request-Id", "req-test") },
-		func(r *http.Response) { r.Header.Set("Tiana-Request-Id", "req-other") },
-		func(r *http.Response) { r.Header.Del("Tiana-Tunnel-Version") },
-		func(r *http.Response) { r.Header.Set("Tiana-Auth-Mode", "unknown") },
-	} {
-		r := valid()
-		mutate(r)
-		if validSuccess(r, "req-test") {
-			t.Fatal("invalid success envelope accepted")
-		}
-	}
-	r := valid()
-	r.Header.Set("Tiana-Auth-Mode", "TOKEN_REQUIRED")
-	if !validSuccess(r, "req-test") {
-		t.Fatal("authenticated envelope rejected")
 	}
 }

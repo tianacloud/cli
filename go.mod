@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/chzyer/readline v1.5.1
-	github.com/tianacloud/sdk-go v1.3.0
+	github.com/tianacloud/sdk-go v1.6.0
 	github.com/tianacloud/sdk-go-sqlite v1.0.1
 	github.com/urfave/cli/v3 v3.11.0
 	golang.org/x/mod v0.37.0
@@ -13,4 +13,7 @@ require (
 	golang.org/x/term v0.45.0
 )
 
-require golang.org/x/text v0.40.0 // indirect
+require (
+	github.com/coder/websocket v1.8.14 // indirect
+	golang.org/x/text v0.40.0 // indirect
+)

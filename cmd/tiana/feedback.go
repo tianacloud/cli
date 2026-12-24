@@ -37,8 +37,9 @@ func newFeedbackCommand(input io.Reader, output, diagnostics io.Writer) *cli.Com
 		},
 	}
 	diagnose := &cli.Command{
-		Name:  "diagnose",
-		Usage: "Check management or Gateway connectivity without logging in or sending feedback",
+		Name:        "diagnose",
+		Usage:       "Check management or Gateway connectivity without logging in or sending feedback",
+		Description: "Checks the native TLS handshake only. Git and SQLite use TIANA_TRANSPORT=auto by default. Set TIANA_TRANSPORT=wss for one command to force WebSocket transport. TIANA_DIAGNOSTICS=1 shows the actual transport.",
 		Flags: []cli.Flag{
 			stringOption("endpoint", "Git or SQLite Endpoint hostname[:port] or HTTPS URL", ""),
 			boolOption("json", "Write a structured JSON result"),

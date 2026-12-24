@@ -21,21 +21,22 @@ import (
 
 // Report keeps only observations suitable for review before submission.
 type Report struct {
-	CheckedAt   time.Time `json:"checked_at"`
-	OS          string    `json:"os"`
-	Kernel      string    `json:"kernel,omitempty"`
-	Arch        string    `json:"arch"`
-	CLI         string    `json:"cli_version"`
-	Target      string    `json:"target"`
-	Route       string    `json:"route,omitempty"`
-	DNS         string    `json:"dns,omitempty"`
-	Connected   bool      `json:"connected"`
-	TLS         string    `json:"tls,omitempty"`
-	ALPN        string    `json:"alpn,omitempty"`
-	Issuer      string    `json:"issuer,omitempty"`
-	Fingerprint string    `json:"leaf_sha256,omitempty"`
-	Failure     string    `json:"failure,omitempty"`
-	ProxyStatus int       `json:"proxy_status,omitempty"`
+	CheckedAt     time.Time `json:"checked_at"`
+	OS            string    `json:"os"`
+	Kernel        string    `json:"kernel,omitempty"`
+	Arch          string    `json:"arch"`
+	CLI           string    `json:"cli_version"`
+	Target        string    `json:"target"`
+	TransportMode string    `json:"transport_mode,omitempty"`
+	Route         string    `json:"route,omitempty"`
+	DNS           string    `json:"dns,omitempty"`
+	Connected     bool      `json:"connected"`
+	TLS           string    `json:"tls,omitempty"`
+	ALPN          string    `json:"alpn,omitempty"`
+	Issuer        string    `json:"issuer,omitempty"`
+	Fingerprint   string    `json:"leaf_sha256,omitempty"`
+	Failure       string    `json:"failure,omitempty"`
+	ProxyStatus   int       `json:"proxy_status,omitempty"`
 }
 
 // Diagnose stops after the verified handshake. Probe failures are evidence,
@@ -48,6 +49,7 @@ func Diagnose(ctx context.Context, target *url.URL, gateway bool, version string
 	cfg := &tls.Config{ServerName: target.Hostname(), MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}}
 	if gateway {
 		r.Target = "gateway"
+		r.TransportMode = netconfig.TransportMode(ctx)
 		cfg.MinVersion, cfg.MaxVersion = tls.VersionTLS13, tls.VersionTLS13
 		cfg.NextProtos = []string{"h2"}
 	}

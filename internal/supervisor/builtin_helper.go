@@ -199,7 +199,11 @@ func ServeBuiltinHelper(parent context.Context, in io.ReadCloser, out io.WriteCl
 	if port == "" {
 		port = os.Getenv(helperNetworkPortEnvironment)
 	}
-	client, err := tiana.NewClient(tiana.Config{Endpoint: config.Endpoint, Port: port, Token: token, RootCAs: roots, DialAddress: config.GatewayAddress, Network: network, MaxStreams: builtinSessionLimit, OnRequestID: func(id string) { diagnostics.Write(ctx, "connect", id) }})
+	settings := tiana.Config{Endpoint: config.Endpoint, Port: port, Token: token, RootCAs: roots, DialAddress: config.GatewayAddress, Network: network, MaxStreams: builtinSessionLimit, OnRequestID: func(id string) { diagnostics.Write(ctx, "connect", id) }}
+	if err := netconfig.Native(ctx, &settings); err != nil {
+		return reject()
+	}
+	client, err := tiana.NewClient(settings)
 	if err != nil {
 		return reject()
 	}

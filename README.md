@@ -1098,3 +1098,24 @@ tiana feedback send --chat CHAT_ID --message "Additional error details" --json
 ```
 
 `tiana feedback send` supports `--message`/`-m`, `--message-file`/`-f`, or stdin, optional `--title` (up to 50 characters, for new chats), `--chat` (to append to an existing feedback chat), `--request-id` (for retrying an `unknown` send without creating duplicates), and `--json`. Successful responses return both the direct assistant chat URL (`chat_url`) and the WeChat Mini Program link (`mini_program_url`). Accounts currently switched to the official support space must switch to a regular space before submitting feedback.
+
+## Native transport
+
+Git and SQLite use `TIANA_TRANSPORT=auto` by default. The Go SDK tries TLS 1.3
+and HTTP/2 first. Before acceptance only, missing h2 negotiation, an explicit
+HTTP/1.1 requirement or an unsupported CONNECT method without Tiana headers
+can trigger one HTTP/1.1 WebSocket attempt. The additional diagnosis
+`connect_envoy_404` identifies a target H2 CONNECT 404 ending on headers
+with only `server: envoy` and optional `date`. The same proxy policy and trust
+roots apply. Authentication, certificate failures, timeouts and unknown errors
+do not trigger a switch.
+
+Use `TIANA_DIAGNOSTICS=1` to see each attempted route and reason on stderr.
+An H2 attempt followed by WSS can share a request ID. Check the command result
+to determine whether the connection succeeded.
+`tiana feedback diagnose --endpoint HOST --json` reports the requested mode
+and checks the native handshake only. For an unrecognized network restriction,
+test a single read on a known Tiana remote with
+`TIANA_DIAGNOSTICS=1 TIANA_TRANSPORT=wss git ls-remote origin`.
+Remove the variable for automatic selection. This setting leaves management
+and Fetch unchanged. Check remote state before repeating an interrupted write.
