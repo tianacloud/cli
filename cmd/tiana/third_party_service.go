@@ -53,11 +53,11 @@ func newThirdPartyServiceCommand(output, diagnostics io.Writer) *cli.Command {
 		}},
 		{Name: "api", Usage: "Third-party API catalogue and documentation", Action: groupAction, Commands: []*cli.Command{
 			leaf("list", "List APIs by category or provider", "", "api-list", true, stringOption("category", "Category slug from category list", ""), stringOption("provider", "Provider slug from provider list", "")),
-			leaf("show", "Show an API's routes, quota and compute price", "API_SLUG", "api-show", false),
+			leaf("show", "Show an API's routes and compute price", "API_SLUG", "api-show", false),
 			leaf("docs", "Write the complete API usage Markdown", "API_SLUG", "api-docs", false),
 		}},
-		leaf("enable", "Enable all APIs in a category for this space", "", "enable", false, stringOption("category", "Category slug from category list", "")),
-		leaf("disable", "Disable all APIs in a category for this space", "", "disable", false, stringOption("category", "Category slug from category list", "")),
+		leaf("enable", "Enable a service category for this space. Each API requires its own minimum plan tier", "", "enable", false, stringOption("category", "Category slug from category list", "")),
+		leaf("disable", "Disable a service category for this space", "", "disable", false, stringOption("category", "Category slug from category list", "")),
 		{Name: "key", Usage: "Third-party API Keys for the current space", Action: groupAction, Commands: []*cli.Command{
 			leaf("list", "List Key identities, masked values and status", "", "key-list", true),
 			leaf("create", "Create a space API Key and write its full value", "NAME", "key-create", false),
@@ -71,9 +71,6 @@ type thirdPartyCategory struct {
 	Slug        string `json:"slug"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	Order       int    `json:"order"`
-	MinimumTier uint16 `json:"minimum_tier"`
-	Eligible    bool   `json:"eligible"`
 	Enabled     bool   `json:"enabled"`
 }
 
@@ -86,14 +83,14 @@ type thirdPartyProvider struct {
 }
 
 type thirdPartyAPI struct {
+	MinimumTier  uint16          `json:"minimum_tier"`
+	Eligible     bool            `json:"eligible"`
 	ID           uint64          `json:"id"`
 	Slug         string          `json:"slug"`
 	Name         string          `json:"name"`
 	ProviderID   uint64          `json:"provider_id"`
 	CategoryID   uint64          `json:"category_id"`
 	Rule         string          `json:"rule"`
-	Quota        uint64          `json:"quota"`
-	Period       string          `json:"period"`
 	Price        json.RawMessage `json:"price"`
 	Routes       json.RawMessage `json:"routes"`
 	ProviderSlug string          `json:"provider_slug,omitempty"`
@@ -161,10 +158,6 @@ func runThirdPartyService(ctx context.Context, cmd *cli.Command, operation strin
 		category := cmd.String("category")
 		enabled := operation == "enable"
 		if err := request(http.MethodPut, "/categories/"+url.PathEscape(category), map[string]bool{"enabled": enabled}, nil); err != nil {
-			var api *authclient.APIError
-			if enabled && errors.As(err, &api) && api.Code == "category_unavailable" {
-				return writeAppResult(apppublish.Failure(&apppublish.Error{Code: "CATEGORY_UNAVAILABLE", Message: "This category is unavailable to the current space", ExitCode: 1}), jsonMode, output, diagnostics)
-			}
 			return thirdPartyWriteFailure(ctx, err, jsonMode, output, diagnostics)
 		}
 		if !jsonMode {

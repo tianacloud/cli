@@ -25,7 +25,7 @@ func TestThirdPartyServiceCommands(t *testing.T) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET " + base + "/catalog":
 			filters := r.URL.Query()
-			voice := `{"id":100,"slug":"speech.transcriptions","name":"Voice","category_id":1,"provider_id":10}`
+			voice := `{"id":100,"slug":"speech.transcriptions","name":"Voice","minimum_tier":2,"eligible":false,"category_id":1,"provider_id":10}`
 			maps := `{"id":101,"slug":"map.search","name":"Maps","category_id":2,"provider_id":11}`
 			apis := voice + "," + maps
 			switch filters.Encode() {
@@ -46,9 +46,6 @@ func TestThirdPartyServiceCommands(t *testing.T) {
 				t.Errorf("invalid category change %+v %v", change, err)
 			}
 			w.WriteHeader(http.StatusNoContent)
-		case "PUT " + base + "/categories/restricted":
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = io.WriteString(w, `{"error":{"code":"category_unavailable"}}`)
 		case "GET " + base + "/keys":
 			_, _ = io.WriteString(w, `[{"id":7,"name":"work","key":"`+fullKey+`","created_at":1,"revoked_at":null}]`)
 		case "POST " + base + "/keys":
@@ -92,7 +89,7 @@ func TestThirdPartyServiceCommands(t *testing.T) {
 	if got := command("api", "list", "--provider", "tencent", "--json"); !strings.Contains(got, "map.search") || strings.Contains(got, "speech.transcriptions") {
 		t.Fatalf("unexpected provider-only list: %s", got)
 	}
-	if got := command("api", "show", "speech.transcriptions", "--json"); !strings.Contains(got, `"slug":"speech.transcriptions"`) || !strings.Contains(got, `"provider_slug":"tiana"`) {
+	if got := command("api", "show", "speech.transcriptions", "--json"); !strings.Contains(got, `"slug":"speech.transcriptions"`) || !strings.Contains(got, `"provider_slug":"tiana"`) || !strings.Contains(got, `"minimum_tier":2`) || !strings.Contains(got, `"eligible":false`) {
 		t.Fatalf("unexpected API detail: %s", got)
 	}
 	if got := command("category", "list", "--page", "2", "--page-size", "1", "--json"); !strings.Contains(got, `"slug":"maps"`) || strings.Contains(got, `"slug":"voice"`) || !strings.Contains(got, `"total_pages":2`) {
@@ -113,11 +110,7 @@ func TestThirdPartyServiceCommands(t *testing.T) {
 	if got := command("key", "delete", "7"); !strings.Contains(got, "30 seconds") {
 		t.Fatalf("missing revocation propagation notice: %s", got)
 	}
-	var failed, diagnostics bytes.Buffer
-	if code := runCLI(t.Context(), []string{"third-party-service", "enable", "--category", "restricted", "--json"}, nil, &failed, &diagnostics); code != 1 || !strings.Contains(failed.String(), "CATEGORY_UNAVAILABLE") {
-		t.Fatalf("category rejection=%d %s (%s)", code, failed.String(), diagnostics.String())
-	}
-	if calls.Load() != 12 {
+	if calls.Load() != 11 {
 		t.Fatalf("management requests=%d", calls.Load())
 	}
 }
