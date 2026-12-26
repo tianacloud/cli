@@ -121,7 +121,7 @@ func statusQuotaData(quota authclient.TenantUsage) map[string]any {
 }
 
 func writeStatusQuota(table io.Writer, quota authclient.TenantUsage) {
-	fmt.Fprintf(table, "Quota period: %s (%s to %s)\n", safeDisplay(quota.Limits.Period), statusTime(quota.PeriodStart), statusTime(quota.PeriodEnd))
+	fmt.Fprintf(table, "Quota period: %s to %s\n", statusTime(quota.PeriodStart), statusTime(quota.PeriodEnd))
 	fmt.Fprintln(table, "RESOURCE\tUSED\tLIMIT\tUSAGE\tPROGRESS")
 	for _, resource := range []struct {
 		name        string

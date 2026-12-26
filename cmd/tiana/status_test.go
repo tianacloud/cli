@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-const testQuotaResponse = `{"tenant_id":"tenant","compute_used":"123","storage_used":"456","updated_at":1790083200123,"period_start":1789948800000,"period_end":1790553600000,"instances_used":"2","public_network_used":"25","file_storage_used":"42","file_compute_used":"100","file_reserved_bytes":"8","public_network_blocked":false,"limits":{"compute":"10000","storage_bytes":"2000000000","max_instances":"3","public_network_bytes":"100","period":"week"},"blocked":false,"reason":""}`
+const testQuotaResponse = `{"tenant_id":"tenant","compute_used":"123","storage_used":"456","updated_at":1790083200123,"period_start":1789948800000,"period_end":1792540800000,"instances_used":"2","public_network_used":"25","file_storage_used":"42","file_compute_used":"100","file_reserved_bytes":"8","public_network_blocked":false,"limits":{"compute":"10000","storage_bytes":"2000000000","max_instances":"3","public_network_bytes":"100"},"blocked":false,"reason":""}`
 
 const testSpaceResponse = `{"tenant_id":"tenant","display_name":"Test space","role":"tenant_owner","revision":"1","is_default":true,"can_manage":true,"can_set_admin":true}`
 
@@ -140,7 +140,7 @@ func TestStatusLoginAndQuota(t *testing.T) {
 			if code != 0 || authCalls != 1 || usageCalls != 1 || diag.Len() != 0 {
 				t.Fatalf("code=%d requests=%d/%d diag=%s", code, authCalls, usageCalls, &diag)
 			}
-			for _, want := range []string{"Compute", "Storage (bytes)", "Instances", "week", "2026-09-21T00:00:00Z", "2000000000"} {
+			for _, want := range []string{"Compute", "Storage (bytes)", "Instances", "Quota period: 2026-09-21T00:00:00Z to 2026-10-21T00:00:00Z", "2000000000"} {
 				if !strings.Contains(out.String(), want) {
 					t.Errorf("missing %s: %s", want, &out)
 				}

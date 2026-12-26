@@ -26,7 +26,6 @@ type TenantUsage struct {
 		StorageBytes       *uint64 `json:"storage_bytes,string"`
 		MaxInstances       *uint64 `json:"max_instances,string"`
 		PublicNetworkBytes *uint64 `json:"public_network_bytes,string"`
-		Period             string  `json:"period"`
 	} `json:"limits"`
 	Blocked              *bool  `json:"blocked"`
 	Reason               string `json:"reason"`
@@ -40,7 +39,7 @@ func (c *Client) GetTenantUsage(ctx context.Context) (TenantUsage, error) {
 	if _, err := c.DoJSON(ctx, http.MethodGet, "/api/v1/usage?page=1&page_size=1", nil, nil, &result); err != nil {
 		return TenantUsage{}, err
 	}
-	if result.TenantID == "" || result.ComputeUsed == nil || result.InstancesUsed == nil || result.Limits.Compute == nil || result.Limits.StorageBytes == nil || result.Limits.MaxInstances == nil || result.Limits.Period == "" || result.Blocked == nil || result.PeriodStart == nil || result.PeriodEnd == nil || *result.PeriodStart < 0 || *result.PeriodEnd <= *result.PeriodStart || (result.UpdatedAt != nil && *result.UpdatedAt < 0) {
+	if result.TenantID == "" || result.ComputeUsed == nil || result.InstancesUsed == nil || result.Limits.Compute == nil || result.Limits.StorageBytes == nil || result.Limits.MaxInstances == nil || result.Blocked == nil || result.PeriodStart == nil || result.PeriodEnd == nil || *result.PeriodStart < 0 || *result.PeriodEnd <= *result.PeriodStart || (result.UpdatedAt != nil && *result.UpdatedAt < 0) {
 		return TenantUsage{}, errors.New("incomplete or invalid quota response")
 	}
 	if c.credential != nil && result.TenantID != c.credential.User.TenantID {
