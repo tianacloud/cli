@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tianacloud/cli/internal/authclient"
 )
 
 const testQuotaResponse = `{"tenant_id":"tenant","compute_used":"123","storage_used":"456","updated_at":1790083200123,"period_start":1789948800000,"period_end":1792540800000,"instances_used":"2","public_network_used":"25","file_storage_used":"42","file_compute_used":"100","file_reserved_bytes":"8","public_network_blocked":false,"limits":{"compute":"10000","storage_bytes":"2000000000","max_instances":"3","public_network_bytes":"100"},"blocked":false,"reason":""}`
@@ -257,5 +259,36 @@ func TestStatusSpaceQuotaPrecisionAndUnknowns(t *testing.T) {
 				t.Fatalf("data=%v", data)
 			}
 		})
+	}
+}
+
+func TestStatusGrantUsage(t *testing.T) {
+	for _, tc := range []struct{ measured, paid, opening, want uint64 }{
+		{1050000, 50000, 0, 1000000}, {5, 0, 80, 85}, {1, 2, 7, 7}, {^uint64(0), 0, 1, ^uint64(0)},
+	} {
+		if got := grantUsed(&tc.measured, &tc.paid, &tc.opening); *got != tc.want {
+			t.Fatal(tc, *got)
+		}
+	}
+	if grantUsed(nil, nil, nil) != nil {
+		t.Fatal("unknown measurement")
+	}
+}
+
+func TestStatusComputePackAtWeeklyLimit(t *testing.T) {
+	var q authclient.TenantUsage
+	used, paid, opening, limit, balance := uint64(105), uint64(6), uint64(1), uint64(100), uint64(15)
+	q.ComputeUsed, q.PackComputeUsed, q.OpeningCompute = &used, &paid, &opening
+	q.Limits.Compute, q.ComputePackRemaining = &limit, &balance
+	var out bytes.Buffer
+	writeStatusQuota(&out, q)
+	if !strings.Contains(out.String(), "Using compute pack") {
+		t.Fatal(out.String())
+	}
+	opening = 0
+	out.Reset()
+	writeStatusQuota(&out, q)
+	if strings.Contains(out.String(), "Using compute pack") {
+		t.Fatal(out.String())
 	}
 }

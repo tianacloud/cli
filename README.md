@@ -160,6 +160,13 @@ Instances        2           3           66.7%  [██████████�
 Public network (bytes)  25    100         25.0%  [█████░░░░░░░░░░░░░░░]
 ```
 
+Free spaces receive compute and public network allowances weekly, in four
+180-hour periods per 30-day cycle. The monthly compute total is informational.
+Member spaces use their subscription period. Compute progress excludes usage
+paid from permanent packs. Both progress figures include any allowance carried
+into the first weekly period. The JSON totals keep measured usage separate from
+the opening amounts. A full compute bar can still leave pack credits available.
+
 Percentages are shown to one decimal place. Over-quota usage keeps its actual
 percentage while the bar stays full. Very small usage appears as `<0.1%`;
 values just below/above the limit use `>99.9%`/`>100.0%` to avoid rounding away

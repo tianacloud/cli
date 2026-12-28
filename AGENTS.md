@@ -131,6 +131,11 @@ Uninstallation validates trusted ancestors and intermediate paths before removal
 
 ## Space management
 
+Use the space usage response for status. Keep measured totals distinct from
+grant occupancy, which includes opening usage and excludes pack payments.
+Verify both text and JSON with status tests, including a full grant with pack
+credit. Reverting the formatter leaves server-side balances unchanged.
+
 For space, member, invitation and quota changes, consult [README Spaces](README.md#spaces)
 and account status. Keep the existing credential path and per-origin JSON structure.
 Switch saves the returned access/refresh/user before success; sync remains observable

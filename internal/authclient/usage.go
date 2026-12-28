@@ -10,18 +10,25 @@ import (
 // decimal JSON strings on the wire; timestamps are Unix milliseconds. Pointers
 // distinguish unknown/missing data from real zero values.
 type TenantUsage struct {
-	TenantID          string  `json:"tenant_id"`
-	ComputeUsed       *uint64 `json:"compute_used,string"`
-	StorageUsed       *uint64 `json:"storage_used,string"`
-	InstancesUsed     *uint64 `json:"instances_used,string"`
-	PublicNetworkUsed *uint64 `json:"public_network_used,string"`
-	FileComputeUsed   *uint64 `json:"file_compute_used,string"`
-	FileStorageUsed   *uint64 `json:"file_storage_used,string"`
-	FileReservedBytes *uint64 `json:"file_reserved_bytes,string"`
-	UpdatedAt         *int64  `json:"updated_at"`
-	PeriodStart       *int64  `json:"period_start"`
-	PeriodEnd         *int64  `json:"period_end"`
-	Limits            struct {
+	OpeningCompute       *uint64 `json:"opening_compute,string"`
+	OpeningPublicBytes   *uint64 `json:"opening_public_bytes,string"`
+	PackComputeUsed      *uint64 `json:"pack_compute_used,string"`
+	ComputePackRemaining *uint64 `json:"compute_pack_remaining,string"`
+	FreeMonthStart       *int64  `json:"free_month_start"`
+	MonthComputeUsed     *uint64 `json:"month_compute_used,string"`
+	MonthComputeLimit    *uint64 `json:"month_compute_limit,string"`
+	TenantID             string  `json:"tenant_id"`
+	ComputeUsed          *uint64 `json:"compute_used,string"`
+	StorageUsed          *uint64 `json:"storage_used,string"`
+	InstancesUsed        *uint64 `json:"instances_used,string"`
+	PublicNetworkUsed    *uint64 `json:"public_network_used,string"`
+	FileComputeUsed      *uint64 `json:"file_compute_used,string"`
+	FileStorageUsed      *uint64 `json:"file_storage_used,string"`
+	FileReservedBytes    *uint64 `json:"file_reserved_bytes,string"`
+	UpdatedAt            *int64  `json:"updated_at"`
+	PeriodStart          *int64  `json:"period_start"`
+	PeriodEnd            *int64  `json:"period_end"`
+	Limits               struct {
 		Compute            *uint64 `json:"compute,string"`
 		StorageBytes       *uint64 `json:"storage_bytes,string"`
 		MaxInstances       *uint64 `json:"max_instances,string"`

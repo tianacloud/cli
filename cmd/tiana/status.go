@@ -114,29 +114,59 @@ func runStatus(ctx context.Context, output, diagnostics io.Writer) int {
 
 func statusQuotaData(quota authclient.TenantUsage) map[string]any {
 	return map[string]any{
+		"opening_compute": quantityJSON(quota.OpeningCompute), "opening_public_bytes": quantityJSON(quota.OpeningPublicBytes),
+		"pack_compute_used": quantityJSON(quota.PackComputeUsed), "compute_pack_remaining": quantityJSON(quota.ComputePackRemaining),
+		"free_month_start": millisJSON(quota.FreeMonthStart), "month_compute_used": quantityJSON(quota.MonthComputeUsed), "month_compute_limit": quantityJSON(quota.MonthComputeLimit),
 		"tenant_id": quota.TenantID, "compute_used": quantityJSON(quota.ComputeUsed), "storage_used": quantityJSON(quota.StorageUsed), "instances_used": quantityJSON(quota.InstancesUsed),
 		"public_network_used": quantityJSON(quota.PublicNetworkUsed), "file_compute_used": quantityJSON(quota.FileComputeUsed), "file_storage_used": quantityJSON(quota.FileStorageUsed), "file_reserved_bytes": quantityJSON(quota.FileReservedBytes),
 		"updated_at": millisJSON(quota.UpdatedAt), "period_start": millisJSON(quota.PeriodStart), "period_end": millisJSON(quota.PeriodEnd), "limits": quota.Limits, "blocked": quota.Blocked, "reason": quota.Reason, "public_network_blocked": quota.PublicNetworkBlocked,
 	}
 }
 
+func grantUsed(measured, paid, opening *uint64) *uint64 {
+	if measured == nil {
+		return nil
+	}
+	used := *measured
+	if paid != nil {
+		used -= min(used, *paid)
+	}
+	if opening != nil {
+		used += min(*opening, ^uint64(0)-used)
+	}
+	return &used
+}
+
 func writeStatusQuota(table io.Writer, quota authclient.TenantUsage) {
 	fmt.Fprintf(table, "Quota period: %s to %s\n", statusTime(quota.PeriodStart), statusTime(quota.PeriodEnd))
+	used := grantUsed(quota.ComputeUsed, quota.PackComputeUsed, quota.OpeningCompute)
 	fmt.Fprintln(table, "RESOURCE\tUSED\tLIMIT\tUSAGE\tPROGRESS")
 	for _, resource := range []struct {
 		name        string
 		used, limit *uint64
 	}{
-		{"Compute", quota.ComputeUsed, quota.Limits.Compute},
+		{"Compute", used, quota.Limits.Compute},
 		{"Storage (bytes)", quota.StorageUsed, quota.Limits.StorageBytes},
 		{"Instances", quota.InstancesUsed, quota.Limits.MaxInstances},
-		{"Public network (bytes)", quota.PublicNetworkUsed, quota.Limits.PublicNetworkBytes},
+		{"Public network (bytes)", grantUsed(quota.PublicNetworkUsed, nil, quota.OpeningPublicBytes), quota.Limits.PublicNetworkBytes},
 	} {
 		percent, bar := "unknown", "-"
 		if resource.limit != nil {
 			percent, bar = statusQuotaProgress(resource.used, *resource.limit)
 		}
 		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n", resource.name, statusQuantity(resource.used), statusQuantity(resource.limit), percent, bar)
+	}
+	if quota.FreeMonthStart != nil {
+		fmt.Fprintf(table, "Free plan: weekly quotas, 30-day compute since %s: %s / %s\n", statusTime(quota.FreeMonthStart), statusQuantity(quota.MonthComputeUsed), statusQuantity(quota.MonthComputeLimit))
+	}
+	if quota.ComputePackRemaining != nil {
+		fmt.Fprintf(table, "Compute pack remaining: %s\n", statusQuantity(quota.ComputePackRemaining))
+		if *quota.ComputePackRemaining > 0 && used != nil && quota.Limits.Compute != nil && *used >= *quota.Limits.Compute {
+			fmt.Fprintln(table, "Using compute pack")
+		}
+	}
+	if quota.OpeningCompute != nil && *quota.OpeningCompute > 0 || quota.OpeningPublicBytes != nil && *quota.OpeningPublicBytes > 0 {
+		fmt.Fprintf(table, "Included from previous period: %s compute, %s public network bytes\n", statusQuantity(quota.OpeningCompute), statusQuantity(quota.OpeningPublicBytes))
 	}
 	fmt.Fprintf(table, "Blocked: %s\n", statusBool(quota.Blocked))
 	if quota.Reason != "" {
