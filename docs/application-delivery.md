@@ -40,6 +40,12 @@ status distinguishes remote and serving checksums. Query `web status WEB_ID
 repeat PUT. A later status miss is unknown, not proof that publication failed.
 Publishing does not modify the create-only entry or instance associations.
 
+When Gateway rejects a request for lack of quota, `web publish` and `web status`
+exit with code 1. JSON reports `status=failed`, `error.code=QUOTA_EXCEEDED`
+and the Gateway request ID. Run `tiana status` to check the space quota.
+After quota is available, retry the rejected command. If a receipt query was
+rejected, repeat that query with the original publish ID before publishing again.
+
 ## Preview authentication boundary
 
 `web serve` first reuses the saved CLI account through the SDK's locked store.

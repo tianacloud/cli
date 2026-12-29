@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"time"
 
 	"github.com/tianacloud/cli/internal/clientconfig"
+	"github.com/tianacloud/cli/internal/diagnostics"
 	"github.com/tianacloud/cli/internal/localstate"
 	"github.com/tianacloud/cli/internal/netconfig"
 	"github.com/tianacloud/sdk-go/fetch"
@@ -140,13 +142,25 @@ func (r Runner) runServerless(ctx context.Context, o Options) Result {
 	}
 	result, err := transport.Do(ctx, request)
 	if err != nil {
+		data := map[string]string{"id": project.ID, "publish_id": publishID, "sha256": digest, "archive_path": archivePath}
+		var gateway *fetch.Error
+		if errors.As(err, &gateway) && gateway.Status == http.StatusForbidden && gateway.Code == "QUOTA_EXCEEDED" {
+			diagnostics.Write(ctx, "gateway", gateway.RequestID)
+			return Result{Status: "failed", Data: data, Error: &Error{
+				RequestID: gateway.RequestID, HTTPStatus: gateway.Status, Code: gateway.Code, ExitCode: 1,
+				Message:    "Web request rejected because the space quota is exhausted",
+				NextAction: "Run tiana status to check the space quota and retry when quota is available",
+			}}
+		}
 		code := 1
 		message := "Web status query failed"
 		if o.Command == "publish" {
 			code = 4
 			message = "Publication outcome unknown; the request is not automatically replayed"
 		}
-		return Result{Status: map[bool]string{true: "unknown", false: "failed"}[code == 4], Data: map[string]string{"id": project.ID, "publish_id": publishID, "sha256": digest, "archive_path": archivePath}, Error: &Error{Code: "WEB_GATEWAY_FAILED", Message: message, NextAction: "Query tiana web status " + project.ID + " --publish-id " + publishID, ExitCode: code}}
+		failed := Failure(&Error{Code: "WEB_GATEWAY_FAILED", Message: message, NextAction: "Query tiana web status " + project.ID + " --publish-id " + publishID, ExitCode: code})
+		failed.Data = data
+		return failed
 	}
 	defer result.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(result.Body, 65537))

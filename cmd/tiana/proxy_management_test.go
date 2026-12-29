@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tianacloud/cli/internal/apppublish"
 	"github.com/tianacloud/cli/internal/testutil/proxypeer"
 )
 
@@ -41,7 +42,7 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 			}
 			digest := sha256.Sum256(zipped.Bytes())
 			var exchanges, refreshes, pages, downloads, publications, statuses, fileReads, fileWrites, shareWrites, shareCompletes atomic.Int32
-			var forceRefresh, losePublication atomic.Bool
+			var forceRefresh, losePublication, quotaExceeded atomic.Bool
 			var accessToken atomic.Value
 			accessToken.Store("synthetic-access")
 			var receivedPublishID, expectedRecoveryID atomic.Value
@@ -135,6 +136,11 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 					}
 					if err := json.Unmarshal(raw, &request); err != nil {
 						t.Error(err)
+						return
+					}
+					if quotaExceeded.Swap(false) {
+						w.WriteHeader(http.StatusForbidden)
+						io.WriteString(w, `{"error":{"code":"QUOTA_EXCEEDED"}}`)
 						return
 					}
 					body := map[string]any{"serving_sha256": "current"}
@@ -293,13 +299,15 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 			losePublication.Store(true)
 			var unknownOutput, unknownDiagnostics bytes.Buffer
 			code := runCLI(t.Context(), []string{"--ca-file", ca, "web", "publish", "a1b2c3d4e5f6", "--dir", build, "--json"}, strings.NewReader(""), &unknownOutput, &unknownDiagnostics)
-			var unknown struct {
-				Status string `json:"status"`
+			type webResult struct {
+				Status string           `json:"status"`
+				Error  apppublish.Error `json:"error"`
 				Data   struct {
 					PublishID string `json:"publish_id"`
 					Archive   string `json:"archive_path"`
 				} `json:"data"`
 			}
+			var unknown webResult
 			if code != 4 || json.Unmarshal(unknownOutput.Bytes(), &unknown) != nil || unknown.Status != "unknown" || unknown.Data.PublishID == "" || unknown.Data.Archive == "" {
 				t.Fatalf("unknown publication lost identity: code=%d output=%s diagnostics=%s", code, &unknownOutput, &unknownDiagnostics)
 			}
@@ -321,6 +329,25 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(target, "README.md")); err != nil {
 				t.Fatal(err)
+			}
+			for _, args := range [][]string{{"status", "a1b2c3d4e5f6", "--json"}, {"publish", "a1b2c3d4e5f6", "--dir", build, "--json"}} {
+				quotaExceeded.Store(true)
+				var out, diag bytes.Buffer
+				argv := append([]string{"--ca-file", ca, "web"}, args...)
+				code := runCLI(t.Context(), argv, nil, &out, &diag)
+				var denied webResult
+				if err := json.Unmarshal(out.Bytes(), &denied); err != nil {
+					t.Fatal(err)
+				}
+				if denied.Data.Archive != "" {
+					t.Cleanup(func() { os.Remove(denied.Data.Archive) })
+				}
+				if code != 1 || denied.Status != "failed" || denied.Error.Code != "QUOTA_EXCEEDED" || !strings.Contains(denied.Error.NextAction, "tiana status") {
+					t.Errorf("web %s quota denial: code=%d output=%s diagnostics=%s", args[0], code, &out, &diag)
+				}
+				if denied.Error.RequestID == "" || !strings.Contains(diag.String(), denied.Error.RequestID) {
+					t.Errorf("web %s missing Gateway request ID: %s", args[0], &diag)
+				}
 			}
 			for _, r := range peer.Requests() {
 				if (r.Address != "mgr.example.test:443" && r.Address != endpoint+":443") || r.Authorization != "" {
