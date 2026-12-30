@@ -140,17 +140,42 @@ func runThirdPartyService(ctx context.Context, cmd *cli.Command, operation strin
 	page, pageSize := cmd.Int("page"), cmd.Int("page-size")
 	switch operation {
 	case "api-docs":
-		var doc thirdPartyDocument
-		if err := request(http.MethodGet, "/apis/"+url.PathEscape(argument)+"/docs", nil, &doc); err != nil {
+		mdURL := strings.TrimRight(client.Origin(), "/") + "/docs/apis/" + url.PathEscape(argument) + ".md"
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, mdURL, nil)
+		if err != nil {
 			return fail(err)
 		}
-		if doc.Markdown == "" {
+		req.Header.Set("Accept", "text/markdown")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return fail(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound {
+			return fail(fmt.Errorf("API documentation not found for %s", argument))
+		}
+		if resp.StatusCode != http.StatusOK {
+			return fail(fmt.Errorf("API documentation request failed (HTTP %d)", resp.StatusCode))
+		}
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		if err != nil {
+			return fail(err)
+		}
+		markdown := string(raw)
+		if markdown == "" {
 			return fail(errors.New("API usage documentation is unavailable"))
 		}
 		if jsonMode {
-			return display(doc)
+			title := argument
+			for line := range strings.SplitSeq(markdown, "\n") {
+				if strings.HasPrefix(line, "# ") {
+					title = strings.TrimSpace(strings.TrimPrefix(line, "# "))
+					break
+				}
+			}
+			return display(thirdPartyDocument{Slug: argument, Title: title, Markdown: markdown})
 		}
-		if _, err := io.WriteString(output, doc.Markdown); err != nil {
+		if _, err := io.WriteString(output, markdown); err != nil {
 			return fail(err)
 		}
 		return 0

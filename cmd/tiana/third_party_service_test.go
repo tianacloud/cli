@@ -18,7 +18,7 @@ func TestThirdPartyServiceCommands(t *testing.T) {
 	var calls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Header.Get("Authorization") != "Bearer access-files" {
+		if !strings.HasPrefix(r.URL.Path, "/docs/apis/") && r.Header.Get("Authorization") != "Bearer access-files" {
 			t.Error("third-party management must use the active account")
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -38,8 +38,9 @@ func TestThirdPartyServiceCommands(t *testing.T) {
 				t.Errorf("unexpected filters %s", filters.Encode())
 			}
 			_, _ = io.WriteString(w, `{"categories":[{"id":1,"slug":"voice","name":"Voice"},{"id":2,"slug":"maps","name":"Maps"}],"providers":[{"id":10,"slug":"tiana","name":"Tiana"},{"id":11,"slug":"tencent","name":"Tencent"}],"apis":[`+apis+`]}`)
-		case "GET " + base + "/apis/speech.transcriptions/docs":
-			_ = json.NewEncoder(w).Encode(map[string]any{"slug": "speech.transcriptions", "title": "Voice", "markdown": markdown})
+		case "GET /docs/apis/speech.transcriptions.md":
+			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+			_, _ = io.WriteString(w, markdown)
 		case "PUT " + base + "/categories/voice":
 			var change struct{ Enabled bool }
 			if err := json.NewDecoder(r.Body).Decode(&change); err != nil || !change.Enabled {
