@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -198,14 +199,20 @@ func TestFunctionPublishAndRecoveryIdentity(t *testing.T) {
 }
 
 func TestFunctionPublishRejectedOrUnconfirmed(t *testing.T) {
-	for _, status := range []int{400, 503} {
+	for _, status := range []int{400, 403, 503} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/v1/instances/fn-demo":
 					w.Write([]byte(`{"id":"fn-demo","engine":"function"}`))
+				case "GET /api/v1/usage":
+					io.WriteString(w, blockedUsage("compute"))
 				case "POST /api/v1/functions/fn-demo/builds":
 					w.WriteHeader(status)
+					if status == 403 {
+						io.WriteString(w, `{"error":{"code":"TENANT_QUOTA_EXCEEDED"}}`)
+						return
+					}
 					if status == 400 {
 						w.Write([]byte(`{"error":{"code":"INVALID_SOURCE_COMMIT","message":"invalid commit","retryable":false}}`))
 					} else {
@@ -231,6 +238,10 @@ func TestFunctionPublishRejectedOrUnconfirmed(t *testing.T) {
 				code, _, diag = runFunction(args...)
 				if code == 0 || !strings.Contains(diag, "40-character") || !strings.Contains(diag, "omit --commit") {
 					t.Fatal(code, diag)
+				}
+			} else if status == 403 {
+				if !strings.Contains(out, "TENANT_QUOTA_EXCEEDED") || !strings.Contains(out, "算力已耗尽") || !strings.Contains(out, usagePage) {
+					t.Fatal(out)
 				}
 			} else if !strings.Contains(out, "FUNCTION_OUTCOME_PENDING") {
 				t.Fatal(out)

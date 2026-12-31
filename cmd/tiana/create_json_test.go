@@ -87,3 +87,71 @@ func TestCreateIdentityIgnoresJSONFormat(t *testing.T) {
 		t.Fatalf("identity=%q", got)
 	}
 }
+
+func TestCreateQuotaRejection(t *testing.T) {
+	for _, tc := range []struct{ reason, want string }{
+		{"web", "算力已耗尽"}, {"compute", "算力已耗尽"}, {"storage", "存储已超限"}, {"unavailable", "空间配额受限"}, {"job", "算力已耗尽"},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			posts, reads := 0, 0
+			var requestID string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/app-types":
+					io.WriteString(w, appTypesResponse("sqlite"))
+				case "/api/v1/instances", "/api/v1/web-projects":
+					posts++
+					if tc.reason == "job" {
+						var input struct {
+							ID string `json:"request_id"`
+						}
+						if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+							t.Error(err)
+						}
+						requestID = input.ID
+						w.WriteHeader(202)
+						io.WriteString(w, `{"instance_id":"inst_cli","job_id":17}`)
+						return
+					}
+					w.WriteHeader(403)
+					io.WriteString(w, `{"error":{"code":"QUOTA_EXCEEDED","message":"PRIVATE_PEER_MESSAGE"}}`)
+				case "/api/v1/jobs/17":
+					fmt.Fprintf(w, `{"job_id":17,"instance_id":"inst_cli","job_kind":"instance_create","request_id":%q,"status":"fail","last_error":"QUOTA_EXCEEDED"}`, requestID)
+				case "/api/v1/usage":
+					reads++
+					if reads > 1 || tc.reason == "unavailable" {
+						w.WriteHeader(403)
+						io.WriteString(w, `{"error":{"code":"QUOTA_EXCEEDED"}}`)
+						return
+					}
+					reason := tc.reason
+					if reason == "job" || reason == "web" {
+						reason = "compute"
+					}
+					io.WriteString(w, blockedUsage(reason))
+				default:
+					t.Error(r.URL)
+				}
+			}))
+			defer server.Close()
+			env := newTestEnv(t, server.URL)
+			saveTestCredential(t, server.URL, env.credentialsPath, "usr_cli")
+			var out, diag bytes.Buffer
+			args := []string{"sqlite", "create", "demo", "--json", "--wait"}
+			if tc.reason == "web" {
+				args = []string{"web", "create", "demo", "--json"}
+			}
+			code := runCLI(t.Context(), args, nil, &out, &diag)
+			if code != 1 || posts != 1 || reads != 1 || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"code":"QUOTA_EXCEEDED"`) || strings.Contains(out.String(), "PRIVATE_PEER_MESSAGE") {
+				t.Fatal(code, posts, reads, out.String(), diag.String())
+			}
+			if tc.reason != "web" && !strings.Contains(diag.String(), usagePage) {
+				t.Fatal(diag.String())
+			}
+			text := out.String()
+			if !strings.Contains(text, usagePage) || !strings.Contains(text, tc.want) || tc.reason == "storage" && strings.Contains(text, "算力") {
+				t.Fatal(text)
+			}
+		})
+	}
+}

@@ -17,6 +17,12 @@ import (
 
 const testQuotaResponse = `{"tenant_id":"tenant","compute_used":"123","storage_used":"456","updated_at":1790083200123,"period_start":1789948800000,"period_end":1792540800000,"instances_used":"2","public_network_used":"25","file_storage_used":"42","file_compute_used":"100","file_reserved_bytes":"8","public_network_blocked":false,"limits":{"compute":"10000","storage_bytes":"2000000000","max_instances":"3","public_network_bytes":"100"},"blocked":false,"reason":""}`
 
+const usagePage = "https://console.tianacloud.com/console/usage"
+
+func blockedUsage(reason string) string {
+	return strings.Replace(testQuotaResponse, `"blocked":false,"reason":""`, `"blocked":true,"reason":"`+reason+`"`, 1)
+}
+
 const testSpaceResponse = `{"tenant_id":"tenant","display_name":"Test space","role":"tenant_owner","revision":"1","is_default":true,"can_manage":true,"can_set_admin":true}`
 
 func TestStatusUsesExplicitOrigin(t *testing.T) {
@@ -98,7 +104,7 @@ func TestStatusLoginAndQuota(t *testing.T) {
 						body = strings.ReplaceAll(body, `"compute":"10000"`, `"compute":"0"`)
 					}
 					if mode == "blocked" {
-						body = strings.ReplaceAll(body, `"blocked":false,"reason":""`, `"blocked":true,"reason":"COMPUTE"`)
+						body = blockedUsage("compute")
 					}
 					io.WriteString(w, body)
 				default:
@@ -160,7 +166,7 @@ func TestStatusLoginAndQuota(t *testing.T) {
 			if mode == "maximum" && !strings.Contains(out.String(), "18446744073709551615") {
 				t.Fatalf("lost uint64 precision: %s", &out)
 			}
-			if mode == "blocked" && (!strings.Contains(out.String(), "Blocked: yes") || !strings.Contains(out.String(), "COMPUTE")) {
+			if mode == "blocked" && (!strings.Contains(out.String(), "Blocked: yes") || !strings.Contains(out.String(), "算力已耗尽") || !strings.Contains(out.String(), usagePage)) {
 				t.Fatalf("blocked state absent: %s", &out)
 			}
 		})
@@ -215,7 +221,7 @@ func TestStatusQuotaProgress(t *testing.T) {
 }
 
 func TestStatusSpaceQuotaPrecisionAndUnknowns(t *testing.T) {
-	for _, mode := range []string{"precision", "unknown", "space-failed"} {
+	for _, mode := range []string{"precision", "unknown", "space-failed", "blocked"} {
 		t.Run(mode, func(t *testing.T) {
 			webManagementFixture(t, func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
@@ -228,6 +234,10 @@ func TestStatusSpaceQuotaPrecisionAndUnknowns(t *testing.T) {
 					}
 					io.WriteString(w, testSpaceResponse)
 				case "/api/v1/usage":
+					if mode == "blocked" {
+						io.WriteString(w, blockedUsage("compute_and_storage"))
+						return
+					}
 					body := strings.ReplaceAll(testQuotaResponse, `"25"`, `"18446744073709551615"`)
 					body = strings.ReplaceAll(body, `"public_network_blocked":false`, `"public_network_blocked":true`)
 					if mode == "unknown" {
@@ -249,6 +259,15 @@ func TestStatusSpaceQuotaPrecisionAndUnknowns(t *testing.T) {
 			}
 			data := result["data"].(map[string]any)
 			quota := data["quota"].(map[string]any)
+			if mode == "blocked" {
+				if quota["usage_url"] != usagePage || !strings.Contains(quota["message"].(string), "存储也已超限") {
+					t.Fatal(quota)
+				}
+				return
+			}
+			if quota["usage_url"] != nil {
+				t.Fatal(quota)
+			}
 			if data["job_id"] != "9007199254740993" || quota["public_network_used"] != "18446744073709551615" || quota["public_network_blocked"] != true || quota["blocked"] != false {
 				t.Fatalf("data=%v", data)
 			}

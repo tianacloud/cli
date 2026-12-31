@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/tianacloud/cli/internal/authclient"
+	"github.com/tianacloud/cli/internal/quota"
 	"github.com/urfave/cli/v3"
 )
 
@@ -39,6 +40,8 @@ func createIdentityArguments(args []string) []string {
 	return result
 }
 
+var errCreationQuota = errors.New("creation job rejected for space quota")
+
 type creationObserver interface {
 	GetJob(context.Context, uint64) (authclient.Job, error)
 	GetInstance(context.Context, string) (authclient.Instance, error)
@@ -70,6 +73,9 @@ func waitForInstanceCreation(ctx context.Context, client creationObserver, pendi
 					checkInstance = true
 				case "fail":
 					if !job.RetryCompleted {
+						if job.LastError == quota.Exceeded {
+							return errCreationQuota
+						}
 						return errors.New("instance creation job failed; inspect or retry the job in the console; pending record preserved")
 					}
 					checkInstance = true

@@ -226,6 +226,13 @@ func templateMutationFailure(ctx context.Context, err error, data map[string]any
 		}
 	}
 	result := apppublish.Result{Status: status, Data: data, Error: &apppublish.Error{Code: errorCode, Message: message, NextAction: nextAction, ExitCode: code}}
+	if q := apppublish.QuotaFailure(err); q != nil {
+		if definite {
+			result.Error = q
+		} else {
+			result.Error.NextAction = q.Message + q.NextAction + " " + nextAction
+		}
+	}
 	if !jsonMode {
 		for _, key := range []string{"source_web_id", "template_id", "request_id", "job_id", "expected_revision", "share_enabled", "market_enabled", "last_error", "api_code"} {
 			if value, ok := data[key]; ok {

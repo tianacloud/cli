@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/tianacloud/cli/internal/diagnostics"
+	"github.com/tianacloud/cli/internal/quota"
 	tiana "github.com/tianacloud/sdk-go"
 	tianasqlite "github.com/tianacloud/sdk-go-sqlite"
 )
 
 // Client adapts the shared SDK session to CLI diagnostics and exit cleanup.
 type Client struct {
+	QuotaMessage     func(context.Context) string
 	session          *tianasqlite.Session
 	config           tianasqlite.Config
 	initErr          error
@@ -78,6 +80,9 @@ func (c *Client) Execute(ctx context.Context, query string, closing bool) (resul
 			id = *c.requestID
 		}
 		if failure != nil {
+			if failure.Code == quota.Exceeded && c.QuotaMessage != nil {
+				failure.Message = c.QuotaMessage(ctx) + quota.Action
+			}
 			if failure.RequestID == "" {
 				failure.RequestID = id
 			}
@@ -160,6 +165,9 @@ func connectFailure(err error) *Error {
 		case tiana.TLS:
 			return failure("CONNECT_TLS", "TLS handshake or certificate verification failed; verify --ca-file and endpoint hostname", 3)
 		case tiana.Gateway:
+			if sdkErr.Code == quota.Exceeded {
+				return failure(quota.Exceeded, quota.Check+quota.Action, 3)
+			}
 			return failure("GATEWAY_REJECTED", "Gateway rejected the tunnel; verify the InstanceToken and endpoint policy", 3)
 		case tiana.HTTP2:
 			return failure("CONNECT_HTTP2", "Gateway HTTP/2 negotiation failed", 3)

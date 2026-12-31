@@ -14,6 +14,8 @@ import (
 	"github.com/tianacloud/cli/internal/apppublish"
 	"github.com/tianacloud/cli/internal/authclient"
 	"github.com/tianacloud/cli/internal/functions"
+	"github.com/tianacloud/cli/internal/quota"
+	"github.com/tianacloud/sdk-go/fetch"
 	"github.com/urfave/cli/v3"
 )
 
@@ -58,6 +60,10 @@ func runFunctionCommand(ctx context.Context, cmd *cli.Command, output, diagnosti
 		c, err = functions.Bind(ctx, account)
 		if err == nil {
 			result, err = action(c)
+			var gateway *fetch.Error
+			if err != nil && errors.As(err, &gateway) && quota.IsRejection(gateway.Status, gateway.Code) {
+				err = &quota.Rejection{Code: gateway.Code, RequestID: gateway.RequestID, Message: account.WithCredential(c.Credential).QuotaMessage(ctx), Cause: err}
+			}
 		}
 	}
 	if err != nil {
@@ -248,6 +254,10 @@ func newFunctionPublishCommand(output, diagnostics io.Writer) *cli.Command {
 		err := c.Request(ctx, "POST", functions.Path(i.ID)+"/builds", map[string]string{"source_commit": commit, "request_id": key}, &build)
 		result := apppublish.Result{Status: "accepted", Data: map[string]any{"instance_id": i.ID, "request_id": key, "source_commit": commit, "build": build}}
 		if err != nil {
+			if q := apppublish.QuotaFailure(err); q != nil {
+				result.Status, result.Error = "failed", q
+				return result, nil
+			}
 			var api *authclient.APIError
 			if errors.As(err, &api) && api.Status >= 400 && api.Status < 500 && api.Status != 408 {
 				failure := &apppublish.Error{Code: api.Code, Message: api.Message, RequestID: api.RequestID, ExitCode: 1}

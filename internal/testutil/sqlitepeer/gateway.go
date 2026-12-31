@@ -25,6 +25,17 @@ const Token = "tia_0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 const Endpoint = "ep-01j5c9m7q2v8x4k6n3r0t1w2yz.db.example.test"
 
 func Gateway(t *testing.T, inner func(io.Reader, io.Writer), refuse bool, certificate ...*[]byte) (tianasqlite.Config, *atomic.Int32) {
+	if refuse {
+		return RejectedGateway(t, 401, "AUTH_REQUIRED", certificate...)
+	}
+	return gateway(t, inner, 0, "", certificate...)
+}
+
+func RejectedGateway(t *testing.T, status int, code string, certificate ...*[]byte) (tianasqlite.Config, *atomic.Int32) {
+	return gateway(t, nil, status, code, certificate...)
+}
+
+func gateway(t *testing.T, inner func(io.Reader, io.Writer), status int, code string, certificate ...*[]byte) (tianasqlite.Config, *atomic.Int32) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -60,9 +71,9 @@ func Gateway(t *testing.T, inner func(io.Reader, io.Writer), refuse bool, certif
 		}
 		w.Header()["Date"] = nil
 		w.Header()["Content-Type"] = nil
-		if refuse {
-			w.Header().Set("tiana-error-code", "AUTH_REQUIRED")
-			w.WriteHeader(401)
+		if status != 0 {
+			w.Header().Set("tiana-error-code", code)
+			w.WriteHeader(status)
 			return
 		}
 		w.Header().Set("tiana-tunnel-version", "1")

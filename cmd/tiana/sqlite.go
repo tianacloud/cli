@@ -39,8 +39,21 @@ func resolveSQLite(ctx context.Context, reference, branch string, nonInteractive
 	if err != nil {
 		return sqliteResolution{}, err
 	}
-	instance, _, err := resolveSQLiteBranchWithLogin(ctx, client, reference, branch)
-	return sqliteResolution{instance: instance, client: client}, err
+	instance, credential, err := resolveInstanceAccountWithLogin(ctx, client, reference)
+	if err != nil {
+		return sqliteResolution{}, err
+	}
+	if err := sqliteManagementScope.check(instance); err != nil {
+		return sqliteResolution{}, err
+	}
+	selected := client.WithCredential(credential)
+	detail, err := selected.ResolveBranch(ctx, instance.ID, branch)
+	if err != nil {
+		return sqliteResolution{}, err
+	}
+	instance.EndpointID = detail.Branch.EndpointID
+	instance.Connection = detail.Connection
+	return sqliteResolution{instance: instance, client: selected}, nil
 }
 func sqliteEndpoint(instance authclient.Instance) (string, string, error) {
 	if instance.Engine != "sqlite" {
@@ -211,6 +224,9 @@ func executeSQLite(ctx context.Context, o sqliteOptions, input io.Reader, output
 		config = &resolved
 	}
 	client := sqlitecli.NewClient(*config, o.timeout)
+	if resolution.client != nil {
+		client.QuotaMessage = resolution.client.QuotaMessage
+	}
 	defer client.Close()
 	results := sqlitecli.NewOutput(output, o.format)
 	switch o.command {

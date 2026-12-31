@@ -10,22 +10,6 @@ import (
 	"github.com/tianacloud/cli/internal/authclient"
 )
 
-func resolveSQLiteBranchWithLogin(ctx context.Context, client *authclient.Client, reference, name string) (authclient.Instance, authclient.BranchDetail, error) {
-	instance, err := resolveInstanceWithLogin(ctx, client, reference)
-	if err != nil {
-		return instance, authclient.BranchDetail{}, err
-	}
-	if err = sqliteManagementScope.check(instance); err != nil {
-		return instance, authclient.BranchDetail{}, err
-	}
-	detail, err := client.ResolveBranch(ctx, instance.ID, name)
-	if err == nil {
-		instance.EndpointID = detail.Branch.EndpointID
-		instance.Connection = detail.Connection
-	}
-	return instance, detail, err
-}
-
 func executeSQLiteBranchesList(ctx context.Context, reference, after, search string, output, diagnostics io.Writer) int {
 	client, err := newAuthClient(ctx, diagnostics, managementJSON(ctx))
 	if err != nil {

@@ -156,6 +156,9 @@ func runSecrets(ctx context.Context, cmd *cli.Command, input io.Reader, output, 
 		result = apppublish.Success(map[string]any{"key": cmd.Args().First(), "removed": true})
 	}
 	if err != nil {
+		if q := apppublish.QuotaFailure(err); q != nil {
+			return writeAppResult(apppublish.Failure(q), cmd.Bool("json"), output, diagnostics)
+		}
 		var api *authclient.APIError
 		if name != "list" && (!errors.As(err, &api) || api.Code == "RESULT_UNKNOWN") {
 			return writeAppResult(apppublish.Failure(&apppublish.Error{Code: "RESULT_UNKNOWN", Message: "Operation outcome is unknown", NextAction: "Inspect the store state or list key metadata before another write", ExitCode: 4}), cmd.Bool("json"), output, diagnostics)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/tianacloud/cli/internal/diagnostics"
 	"github.com/tianacloud/cli/internal/netconfig"
+	"github.com/tianacloud/cli/internal/quota"
 	"github.com/tianacloud/cli/internal/supervisor"
 	tiana "github.com/tianacloud/sdk-go"
 	"github.com/tianacloud/sdk-go/outbound"
@@ -75,6 +76,9 @@ func connectError(err error) error {
 	case errors.As(err, &e):
 		switch e.Kind {
 		case tiana.Gateway:
+			if e.Code == quota.Exceeded {
+				return fmt.Errorf("%s: %s%s", quota.Exceeded, quota.Check, quota.Action)
+			}
 			return fmt.Errorf("Gateway CONNECT rejected (HTTP %d)", e.Status)
 		case tiana.TCP:
 			return errors.New("Gateway TCP connection failed")

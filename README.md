@@ -177,6 +177,17 @@ corresponding totals, and upload reservations separately. General blockage and p
 itself is a successful query. If login, space information or quota is unavailable,
 the command exits nonzero.
 
+When a space is blocked, `status --json` includes `data.quota.message` and
+`data.quota.usage_url`. Open [Usage](https://console.tianacloud.com/console/usage)
+in the resource's space to check the remaining compute and the next reset.
+If compute is exhausted, add compute or wait for the reset. If storage is also
+over its limit, free up storage.
+
+On a quota refusal, commands bound to a space can check its usage once to
+explain the error. Direct Endpoint and native Git connections report the quota
+refusal without looking up a separate account. If the cause is unclear,
+check Usage in the owning space before retrying.
+
 Connectors that only need a local credential check can use:
 
 ```sh

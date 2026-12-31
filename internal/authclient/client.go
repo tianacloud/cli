@@ -5,9 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"github.com/tianacloud/cli/internal/buildconfig"
-	"github.com/tianacloud/sdk-go/auth"
 	"time"
+
+	"github.com/tianacloud/cli/internal/buildconfig"
+	"github.com/tianacloud/cli/internal/quota"
+	"github.com/tianacloud/sdk-go/auth"
 )
 
 type Config = auth.Config
@@ -57,6 +59,17 @@ func (c *Client) PinCredential(ctx context.Context) (*Client, error) {
 }
 
 func (c *Client) DoJSON(ctx context.Context, method, path string, body any, headers map[string]string, result any) (int, error) {
+	status, err := c.doJSON(ctx, method, path, body, headers, result)
+	if err != nil {
+		var api *APIError
+		if errors.As(err, &api) && quota.IsRejection(api.Status, api.Code) {
+			return status, &quota.Rejection{Code: api.Code, RequestID: api.RequestID, Message: c.QuotaMessage(ctx), Cause: err}
+		}
+	}
+	return status, err
+}
+
+func (c *Client) doJSON(ctx context.Context, method, path string, body any, headers map[string]string, result any) (int, error) {
 	if c.credential == nil {
 		return c.Client.DoJSON(ctx, method, path, body, headers, result)
 	}

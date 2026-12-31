@@ -112,6 +112,9 @@ func templateCommandFailure(err error, jsonMode bool, output, diagnostics io.Wri
 		NextAction: "Check login, template availability and the target directory. For uncertain writes, inspect the original request/job before another submission.",
 		ExitCode:   1,
 	}
+	if q := apppublish.QuotaFailure(err); q != nil {
+		return statusError(writeAppResult(apppublish.Failure(q), jsonMode, output, diagnostics))
+	}
 	result := apppublish.Failure(e)
 	var api *authclient.APIError
 	if errors.As(err, &api) && api != nil {

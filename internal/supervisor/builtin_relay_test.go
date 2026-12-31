@@ -8,7 +8,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
-	"github.com/tianacloud/cli/internal/diagnostics"
 	"io"
 	"math/big"
 	"net"
@@ -19,6 +18,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/tianacloud/cli/internal/diagnostics"
+	"github.com/tianacloud/cli/internal/quota"
+	tiana "github.com/tianacloud/sdk-go"
 )
 
 const builtinTestToken = "tia_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -414,5 +417,12 @@ func TestBuiltinConnectionDiagnosticPrecedesRejectedGatewayRequest(t *testing.T)
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("Gateway did not receive connection")
+	}
+}
+
+func TestGatewayQuotaHint(t *testing.T) {
+	failure := builtinConnectFailure(&tiana.Error{Kind: tiana.Gateway, Status: 403, Code: "QUOTA_EXCEEDED"})
+	if !strings.Contains(failure.Error(), "QUOTA_EXCEEDED") || !strings.Contains(failure.Error(), quota.UsageURL) || !strings.Contains(failure.Error(), "算力") {
+		t.Fatal(failure)
 	}
 }

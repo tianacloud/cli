@@ -86,7 +86,9 @@ func requestedManagementJSON(root *cli.Command, args []string) bool {
 func managementFailure(err error, output, diagnostics io.Writer, data any) int {
 	failure := &apppublish.Error{Code: "MANAGEMENT_FAILED", Message: "Management command did not complete", NextAction: "Inspect command status and diagnostics before retrying", ExitCode: 1}
 	var local *localstate.Error
-	switch {
+	switch q := apppublish.QuotaFailure(err); {
+	case q != nil:
+		failure = q
 	case errors.As(err, &local):
 		failure.Code = local.Code
 		failure.Message = safeDisplay(local.Error())

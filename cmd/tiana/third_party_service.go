@@ -310,6 +310,9 @@ func thirdPartyWriteFailure(ctx context.Context, err error, jsonMode bool, outpu
 
 func thirdPartyReadFailure(ctx context.Context, err error, jsonMode bool, output, diagnostics io.Writer) int {
 	if jsonMode {
+		if q := apppublish.QuotaFailure(err); q != nil {
+			return writeAppResult(apppublish.Failure(q), true, output, diagnostics)
+		}
 		var api *authclient.APIError
 		if errors.As(err, &api) && api.Code != "" {
 			writeCommandError(diagnostics, err)

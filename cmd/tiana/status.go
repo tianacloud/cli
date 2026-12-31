@@ -13,6 +13,7 @@ import (
 
 	"github.com/tianacloud/cli/internal/apppublish"
 	"github.com/tianacloud/cli/internal/authclient"
+	usagehint "github.com/tianacloud/cli/internal/quota"
 )
 
 func runStatus(ctx context.Context, output, diagnostics io.Writer) int {
@@ -113,7 +114,7 @@ func runStatus(ctx context.Context, output, diagnostics io.Writer) int {
 }
 
 func statusQuotaData(quota authclient.TenantUsage) map[string]any {
-	return map[string]any{
+	data := map[string]any{
 		"opening_compute": quantityJSON(quota.OpeningCompute), "opening_public_bytes": quantityJSON(quota.OpeningPublicBytes),
 		"pack_compute_used": quantityJSON(quota.PackComputeUsed), "compute_pack_remaining": quantityJSON(quota.ComputePackRemaining),
 		"free_month_start": millisJSON(quota.FreeMonthStart), "month_compute_used": quantityJSON(quota.MonthComputeUsed), "month_compute_limit": quantityJSON(quota.MonthComputeLimit),
@@ -121,6 +122,11 @@ func statusQuotaData(quota authclient.TenantUsage) map[string]any {
 		"public_network_used": quantityJSON(quota.PublicNetworkUsed), "file_compute_used": quantityJSON(quota.FileComputeUsed), "file_storage_used": quantityJSON(quota.FileStorageUsed), "file_reserved_bytes": quantityJSON(quota.FileReservedBytes),
 		"updated_at": millisJSON(quota.UpdatedAt), "period_start": millisJSON(quota.PeriodStart), "period_end": millisJSON(quota.PeriodEnd), "limits": quota.Limits, "blocked": quota.Blocked, "reason": quota.Reason, "public_network_blocked": quota.PublicNetworkBlocked,
 	}
+	if quota.Blocked != nil && *quota.Blocked {
+		data["message"] = usagehint.Message(quota.Reason)
+		data["usage_url"] = usagehint.UsageURL
+	}
+	return data
 }
 
 func grantUsed(measured, paid, opening *uint64) *uint64 {
@@ -171,6 +177,9 @@ func writeStatusQuota(table io.Writer, quota authclient.TenantUsage) {
 	fmt.Fprintf(table, "Blocked: %s\n", statusBool(quota.Blocked))
 	if quota.Reason != "" {
 		fmt.Fprintf(table, "Reason: %s\n", safeDisplay(quota.Reason))
+	}
+	if quota.Blocked != nil && *quota.Blocked {
+		fmt.Fprintln(table, usagehint.Message(quota.Reason)+usagehint.Action)
 	}
 	fmt.Fprintf(table, "Public network blocked: %s\n", statusBool(quota.PublicNetworkBlocked))
 	fmt.Fprintf(table, "Usage updated at: %s\n", statusTime(quota.UpdatedAt))

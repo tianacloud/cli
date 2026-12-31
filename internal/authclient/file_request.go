@@ -4,19 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"net/http"
-
-	"github.com/tianacloud/sdk-go/auth"
 )
 
 // RequestFileJSON sends with the account snapshot already checked by the caller.
 func (c *Client) RequestFileJSON(ctx context.Context, method, path string, body any, credential Credential, result any) error {
-	cfg := c.config
-	cfg.Store = &pinnedAppCredential{value: credential}
-	client, err := auth.NewWithConfig(cfg)
-	if err != nil {
-		return err
-	}
-	_, err = client.DoJSON(ctx, method, path, body, nil, result)
+	_, err := c.WithCredential(credential).DoJSON(ctx, method, path, body, nil, result)
 	return err
 }
 

@@ -71,11 +71,16 @@ func TestSQLiteBranchCommandsSelectChildEndpoint(t *testing.T) {
 }
 
 func TestSQLiteShellBranchTokenSelection(t *testing.T) {
-	for _, mode := range []string{"account", "explicit"} {
+	for _, mode := range []string{"account", "explicit", "quota"} {
 		t.Run(mode, func(t *testing.T) {
 			child := "ep-1abcdefghjkmnpqrstvwxyz012"
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
+				case "/api/v1/usage":
+					if mode != "quota" {
+						t.Errorf("unexpected usage check")
+					}
+					io.WriteString(w, blockedUsage("compute"))
 				case "/api/v1/auth/transactions/whoami":
 					io.WriteString(w, `{"user":{"user_id":"usr_branch","tenant_id":"tenant","email":"branch@example.test"}}`)
 				case "/api/v1/instances/" + testInstanceID:
@@ -109,7 +114,11 @@ func TestSQLiteShellBranchTokenSelection(t *testing.T) {
 			}
 			for _, tail := range [][]string{{"-e", "SELECT 1"}, {"-f", script}, {}} {
 				var out, diag bytes.Buffer
-				config, dials := sqlitepeer.Gateway(t, func(io.Reader, io.Writer) { t.Error("SQL after refusal") }, true)
+				status, reason := 401, "AUTH_REQUIRED"
+				if mode == "quota" {
+					status, reason = 403, "QUOTA_EXCEEDED"
+				}
+				config, dials := sqlitepeer.RejectedGateway(t, status, reason)
 				args := append([]string{"sqlite", "shell", testInstanceID, "--branch", "development"}, tail...)
 				code := runCLIWithSQL(context.Background(), args, strings.NewReader("SELECT 1;\n"), &out, &diag, func(ctx context.Context, o sqliteOptions) int {
 					if o.branch != "development" {
@@ -119,6 +128,9 @@ func TestSQLiteShellBranchTokenSelection(t *testing.T) {
 						return resolveSQLite(ctx, ref, o.branch, ni, &diag)
 					}, &config)
 				})
+				if mode == "quota" && (!strings.Contains(diag.String(), "QUOTA_EXCEEDED") || !strings.Contains(diag.String(), usagePage) || !strings.Contains(diag.String(), "算力已耗尽")) {
+					t.Fatal(diag.String())
+				}
 				if code != 3 || dials.Load() != 1 {
 					t.Fatalf("code=%d dials=%d diag=%s", code, dials.Load(), &diag)
 				}

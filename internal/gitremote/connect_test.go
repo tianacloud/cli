@@ -9,7 +9,9 @@ import (
 
 	"github.com/tianacloud/cli/internal/clientconfig"
 	"github.com/tianacloud/cli/internal/netconfig"
+	"github.com/tianacloud/cli/internal/quota"
 	"github.com/tianacloud/cli/internal/supervisor"
+	tiana "github.com/tianacloud/sdk-go"
 )
 
 func TestGitConnectReportsPreNetworkFailureStage(t *testing.T) {
@@ -54,5 +56,12 @@ func TestGitConnectReportsPreNetworkFailureStage(t *testing.T) {
 				t.Fatalf("Git connection diagnostic=%v, want %q and request ID", err, scenario.want)
 			}
 		})
+	}
+}
+
+func TestGatewayQuotaHint(t *testing.T) {
+	failure := connectError(&tiana.Error{Kind: tiana.Gateway, Status: 403, Code: "QUOTA_EXCEEDED"})
+	if !strings.Contains(failure.Error(), "QUOTA_EXCEEDED") || !strings.Contains(failure.Error(), quota.UsageURL) || !strings.Contains(failure.Error(), "算力") {
+		t.Fatal(failure)
 	}
 }

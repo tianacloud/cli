@@ -42,7 +42,9 @@ Publishing does not modify the create-only entry or instance associations.
 
 When Gateway rejects a request for lack of quota, `web publish` and `web status`
 exit with code 1. JSON reports `status=failed`, `error.code=QUOTA_EXCEEDED`
-and the Gateway request ID. Run `tiana status` to check the space quota.
+and the Gateway request ID. The error directs you to
+[Usage](https://console.tianacloud.com/console/usage) and identifies exhausted
+compute when confirmed for the project’s space. Run `tiana status` to check the selected space.
 After quota is available, retry the rejected command. If a receipt query was
 rejected, repeat that query with the original publish ID before publishing again.
 

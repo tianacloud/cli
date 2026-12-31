@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tianacloud/cli/internal/quota"
+
 	tiana "github.com/tianacloud/sdk-go"
 )
 
@@ -189,7 +191,7 @@ func builtinConnectFailure(err error) SessionFailureError {
 			f.Status = uint16(sdk.Status)
 		}
 		switch sdk.Code {
-		case "AUTH_REQUIRED", "ACCESS_DENIED", "AUTHORIZATION_EXPIRED", "CALLER_DEADLINE", "ENDPOINT_MISMATCH", "CONNECTION_LIMIT", "POLICY_UNAVAILABLE", "INSTANCE_UNAVAILABLE", "ACTIVATION_TIMEOUT":
+		case quota.Exceeded, "AUTH_REQUIRED", "ACCESS_DENIED", "AUTHORIZATION_EXPIRED", "CALLER_DEADLINE", "ENDPOINT_MISMATCH", "CONNECTION_LIMIT", "POLICY_UNAVAILABLE", "INSTANCE_UNAVAILABLE", "ACTIVATION_TIMEOUT":
 			f.Code = sdk.Code
 		}
 		if sdk.RetryAfter > 0 {

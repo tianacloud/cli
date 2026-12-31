@@ -12,6 +12,7 @@ import (
 	"github.com/tianacloud/cli/internal/apppublish"
 	"github.com/tianacloud/cli/internal/authclient"
 	"github.com/tianacloud/cli/internal/localstate"
+	"github.com/tianacloud/cli/internal/quota"
 )
 
 type createOptions struct {
@@ -34,7 +35,8 @@ func executeInstanceCreate(ctx context.Context, options createOptions, args []st
 	defer func() {
 		if options.json && !jsonWritten && resultCode != 0 {
 			var local *localstate.Error
-			if errors.As(err, &local) || errors.Is(err, authclient.ErrAuthenticationRequired) || errors.Is(err, authclient.ErrCredentialNotFound) {
+			var rejection *quota.Rejection
+			if errors.As(err, &rejection) || errors.As(err, &local) || errors.Is(err, authclient.ErrAuthenticationRequired) || errors.Is(err, authclient.ErrCredentialNotFound) {
 				_ = managementFailure(err, output, io.Discard, receipt)
 				return
 			}
@@ -173,6 +175,9 @@ func executeInstanceCreate(ctx context.Context, options createOptions, args []st
 		if options.wait {
 			fmt.Fprintln(errorOutput, "Waiting for instance creation; Ctrl-C stops waiting without cancelling the server job.")
 			if err := waitForInstanceCreation(call, client, pending, scope, time.Second); err != nil {
+				if errors.Is(err, errCreationQuota) {
+					return &quota.Rejection{Code: quota.Exceeded, Message: client.WithCredential(credential).QuotaMessage(call), Cause: err}
+				}
 				return err
 			}
 			if _, err := fmt.Fprintf(receiptOutput, "Creation succeeded: instance=%s\n", safeDisplay(pending.InstanceID)); err != nil {

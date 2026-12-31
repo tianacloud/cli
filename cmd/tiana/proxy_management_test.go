@@ -42,7 +42,7 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 			}
 			digest := sha256.Sum256(zipped.Bytes())
 			var exchanges, refreshes, pages, downloads, publications, statuses, fileReads, fileWrites, shareWrites, shareCompletes atomic.Int32
-			var forceRefresh, losePublication, quotaExceeded atomic.Bool
+			var forceRefresh, losePublication, quotaExceeded, blocked atomic.Bool
 			var accessToken atomic.Value
 			accessToken.Store("synthetic-access")
 			var receivedPublishID, expectedRecoveryID atomic.Value
@@ -218,6 +218,10 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 				case "/api/v1/tenant":
 					io.WriteString(w, testSpaceResponse)
 				case "/api/v1/usage":
+					if blocked.Load() {
+						io.WriteString(w, blockedUsage("compute"))
+						return
+					}
 					io.WriteString(w, testQuotaResponse)
 				case "/api/v1/template-catalog":
 					io.WriteString(w, `{"items":[{"template_id":"tpl-notes","source_web_id":"a1b2c3d4e5f6","display_name":"Notes","description":"proxy fixture","distribution":{"share_enabled":true,"market_enabled":true},"current_version":{"version":"2","has_source":true,"installable":true}}],"next_cursor":""}`)
@@ -331,10 +335,12 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, args := range [][]string{{"status", "a1b2c3d4e5f6", "--json"}, {"publish", "a1b2c3d4e5f6", "--dir", build, "--json"}} {
+				blocked.Store(true)
 				quotaExceeded.Store(true)
 				var out, diag bytes.Buffer
 				argv := append([]string{"--ca-file", ca, "web"}, args...)
 				code := runCLI(t.Context(), argv, nil, &out, &diag)
+				blocked.Store(false)
 				var denied webResult
 				if err := json.Unmarshal(out.Bytes(), &denied); err != nil {
 					t.Fatal(err)
@@ -342,7 +348,7 @@ func TestLoginStatusAndTemplateDownloadThroughAllProxy(t *testing.T) {
 				if denied.Data.Archive != "" {
 					t.Cleanup(func() { os.Remove(denied.Data.Archive) })
 				}
-				if code != 1 || denied.Status != "failed" || denied.Error.Code != "QUOTA_EXCEEDED" || !strings.Contains(denied.Error.NextAction, "tiana status") {
+				if code != 1 || denied.Status != "failed" || denied.Error.Code != "QUOTA_EXCEEDED" || !strings.Contains(denied.Error.Message, "算力已耗尽") || !strings.Contains(denied.Error.NextAction, usagePage) {
 					t.Errorf("web %s quota denial: code=%d output=%s diagnostics=%s", args[0], code, &out, &diag)
 				}
 				if denied.Error.RequestID == "" || !strings.Contains(diag.String(), denied.Error.RequestID) {

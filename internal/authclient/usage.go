@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
+
+	"github.com/tianacloud/cli/internal/quota"
+	"github.com/tianacloud/sdk-go/auth"
 )
 
 // TenantUsage consumes only the authenticated tenant's summary. Quantities are
@@ -43,7 +47,7 @@ func (c *Client) GetTenantUsage(ctx context.Context) (TenantUsage, error) {
 	var result TenantUsage
 	// Tenant totals are independent of detail pagination. Bound unused detail
 	// to one instance/branch and never supply a caller-selected tenant ID.
-	if _, err := c.DoJSON(ctx, http.MethodGet, "/api/v1/usage?page=1&page_size=1", nil, nil, &result); err != nil {
+	if _, err := c.doJSON(ctx, http.MethodGet, "/api/v1/usage?page=1&page_size=1", nil, nil, &result); err != nil {
 		return TenantUsage{}, err
 	}
 	if result.TenantID == "" || result.ComputeUsed == nil || result.InstancesUsed == nil || result.Limits.Compute == nil || result.Limits.StorageBytes == nil || result.Limits.MaxInstances == nil || result.Blocked == nil || result.PeriodStart == nil || result.PeriodEnd == nil || *result.PeriodStart < 0 || *result.PeriodEnd <= *result.PeriodStart || (result.UpdatedAt != nil && *result.UpdatedAt < 0) {
@@ -53,4 +57,29 @@ func (c *Client) GetTenantUsage(ctx context.Context) (TenantUsage, error) {
 		return TenantUsage{}, errors.New("quota response does not match the selected space")
 	}
 	return result, nil
+}
+
+// The SDK retains the quota code but drops the reason. Only consult a pinned
+// account after rejection. The summary request must not trigger another lookup.
+func (c *Client) QuotaMessage(ctx context.Context) string {
+	if c.credential == nil || c.credential.User.TenantID == "" {
+		return quota.Check
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	usage, err := c.GetTenantUsage(auth.WithRequestID(ctx, ""))
+	if err != nil || !*usage.Blocked {
+		return quota.Check
+	}
+	return quota.Message(usage.Reason)
+}
+
+// QuotaMessageFor checks the owner of an already resolved Web project without
+// refreshing a login that may have changed during publication.
+func (c *Client) QuotaMessageFor(ctx context.Context, userID, tenantID string) string {
+	current, err := c.config.Store.Load()
+	if err != nil || current.User.ID != userID || current.User.TenantID != tenantID {
+		return quota.Check
+	}
+	return c.WithCredential(current).QuotaMessage(ctx)
 }

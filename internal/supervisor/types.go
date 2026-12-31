@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/tianacloud/cli/internal/quota"
 )
 
 const (
@@ -245,6 +247,8 @@ func beforeConnectFailureMessage(status uint16, code string) string {
 		message = "Gateway returned an invalid HTTP/2 response"
 	case "CLIENT_CONFIGURATION":
 		message = "the local Gateway connection configuration is invalid"
+	case quota.Exceeded:
+		message = quota.Check + quota.Action
 	case "AUTH_REQUIRED":
 		message = "Gateway requires a valid connection Token"
 	case "ACCESS_DENIED":

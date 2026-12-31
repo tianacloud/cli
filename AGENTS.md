@@ -348,6 +348,14 @@ Print available account details, current space/role, sync state and quota.
 Use exact bounded math for four resource rows, one-decimal percentage and 20-cell bars;
 preserve tiny/nonzero/below/above-limit distinctions and cap only bar width.
 
+Quota refusals retain their code and request identity. Only after refusal,
+use one bounded usage read for a known space to recover the reason omitted by
+the SDK. Never replay the original request or infer compute exhaustion from
+HTTP 403 alone. Direct connections keep their management-free path. Verify
+compute, storage, unavailable usage and protocol output separately. Rolling
+back the CLI removes the hint and the blocked status fields without changing
+server state.
+
 `TIANA_DIAGNOSTICS=1` exposes request identities on stderr without secrets, SQL
 results or Git protocol bytes. No request ID exists for purely local failures.
 

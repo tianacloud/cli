@@ -7,6 +7,7 @@ import (
 )
 
 type Job struct {
+	LastError      string `json:"last_error,omitempty"`
 	InstanceID     string `json:"instance_id,omitempty"`
 	JobID          uint64 `json:"job_id"`
 	RequestID      string `json:"request_id"`

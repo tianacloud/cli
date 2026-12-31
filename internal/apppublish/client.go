@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tianacloud/cli/internal/authclient"
+	"github.com/tianacloud/cli/internal/quota"
 	"github.com/tianacloud/sdk-go/auth"
 	"github.com/tianacloud/sdk-go/fetch"
 )
@@ -89,8 +90,20 @@ type Result struct {
 	Error  *Error `json:"error"`
 }
 
+func QuotaFailure(err error) *Error {
+	var q *quota.Rejection
+	if !errors.As(err, &q) {
+		return nil
+	}
+	return &Error{RequestID: q.RequestID, HTTPStatus: http.StatusForbidden, Code: q.Code, Message: q.Message, NextAction: quota.Action, ExitCode: 1}
+}
+
 func Success(data any) Result { return Result{Status: "succeeded", Data: data} }
 func Failure(err *Error) Result {
+	// A definitive refusal takes precedence over command-specific recovery advice.
+	if quota.IsRejection(err.HTTPStatus, err.Code) {
+		err.NextAction = quota.Action
+	}
 	status := "failed"
 	if err.ExitCode == 4 {
 		status = "unknown"
@@ -156,6 +169,9 @@ func (r Runner) request(ctx context.Context, id identity, method, path string, b
 	}
 	if errors.Is(err, authclient.ErrAuthenticationRequired) {
 		return result, authError(err)
+	}
+	if q := QuotaFailure(err); q != nil {
+		return result, q
 	}
 	var api *authclient.APIError
 	if errors.As(err, &api) {

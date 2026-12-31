@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/tianacloud/cli/internal/diagnostics"
 	"github.com/tianacloud/cli/internal/localstate"
 	"github.com/tianacloud/cli/internal/netconfig"
+	"github.com/tianacloud/cli/internal/quota"
 	"github.com/tianacloud/sdk-go/fetch"
 )
 
@@ -144,12 +144,13 @@ func (r Runner) runServerless(ctx context.Context, o Options) Result {
 	if err != nil {
 		data := map[string]string{"id": project.ID, "publish_id": publishID, "sha256": digest, "archive_path": archivePath}
 		var gateway *fetch.Error
-		if errors.As(err, &gateway) && gateway.Status == http.StatusForbidden && gateway.Code == "QUOTA_EXCEEDED" {
+		if errors.As(err, &gateway) && quota.IsRejection(gateway.Status, gateway.Code) {
 			diagnostics.Write(ctx, "gateway", gateway.RequestID)
+			message := r.Client.QuotaMessageFor(ctx, bound.PrincipalID, bound.TenantID)
 			return Result{Status: "failed", Data: data, Error: &Error{
 				RequestID: gateway.RequestID, HTTPStatus: gateway.Status, Code: gateway.Code, ExitCode: 1,
-				Message:    "Web request rejected because the space quota is exhausted",
-				NextAction: "Run tiana status to check the space quota and retry when quota is available",
+				Message:    message,
+				NextAction: "可运行 tiana status 核对当前空间。" + quota.Action,
 			}}
 		}
 		code := 1

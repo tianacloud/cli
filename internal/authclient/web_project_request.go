@@ -5,8 +5,6 @@ import (
 	"errors"
 	"strings"
 	"sync"
-
-	"github.com/tianacloud/sdk-go/auth"
 )
 
 type pinnedAppCredential struct {
@@ -32,11 +30,5 @@ func (c *Client) RequestWebProjectJSON(ctx context.Context, method, path string,
 	if credential.AccessToken == "" || (path != "/api/v1/web-projects" && !strings.HasPrefix(path, "/api/v1/web-projects?after=") && !strings.HasPrefix(path, "/api/v1/web-projects/") && !strings.HasPrefix(path, "/api/v1/cf/") && !(method == "GET" && strings.HasPrefix(path, "/api/v1/instances?"))) || strings.ContainsAny(path, "\\\r\n") {
 		return 0, errors.New("invalid app request")
 	}
-	cfg := c.config
-	cfg.Store = &pinnedAppCredential{value: credential}
-	client, err := auth.NewWithConfig(cfg)
-	if err != nil {
-		return 0, err
-	}
-	return client.DoJSON(ctx, method, path, body, nil, result)
+	return c.WithCredential(credential).DoJSON(ctx, method, path, body, nil, result)
 }
