@@ -11,6 +11,19 @@ The main package has seven exact-version optional dependencies. npm selects the
 native package by operating system and CPU. Each platform package includes its
 executable and build manifest; customers install everything from npm.
 
+## Profile support prerequisite
+
+The CLI requires the Go SDK with `auth.Config.ExpectedTenantID`,
+`auth.ErrTenantMismatch` and the `TIANA_CLI_HOME` directory resolver.
+Publish that SDK first and update the CLI's exact module pin and checksums
+before building a standalone release. For local integration before publication,
+create a temporary Go workspace outside both repositories with `go work init`
+and both checkout paths, then set `GOWORK` to its absolute `go.work` path.
+Keep workspace paths and local replacements out of the modules.
+Check the JSON capability, isolated logins, native Git and Web space guards
+with synthetic profiles. On rollback, disable profile injection for the old CLI,
+leave profile data intact and recover outstanding operations in their original profile.
+
 ## 1.0.0 dependency baseline
 
 Both Go SDK modules (`sdk-go` and `sdk-go-sqlite`) are pinned to `v1.0.0`.

@@ -13,6 +13,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	_ "github.com/tianacloud/cli/internal/testutil/account" // Isolate fixtures from inherited Desktop credentials.
 )
 
 func TestConnectorWithRealCore(t *testing.T) {

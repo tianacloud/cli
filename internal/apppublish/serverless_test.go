@@ -18,6 +18,8 @@ import (
 	"github.com/tianacloud/cli/internal/authclient"
 	"github.com/tianacloud/cli/internal/localfile"
 	"github.com/tianacloud/cli/internal/localstate"
+
+	_ "github.com/tianacloud/cli/internal/testutil/account" // Isolate fixtures from inherited Desktop credentials.
 )
 
 type fakeWebFetch struct {

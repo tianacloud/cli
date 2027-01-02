@@ -43,6 +43,10 @@ func DefaultPendingCommandPath() (string, error) {
 	key := sha256.Sum256([]byte(strings.TrimRight(origin, "/")))
 	name := fmt.Sprintf("pending-command-%x.json", key)
 	path := filepath.Join(directory, name)
+	// A named profile owns its own recovery history. Never inspect the shared account.
+	if _, explicit := os.LookupEnv("TIANA_CLI_HOME"); explicit {
+		return path, nil
+	}
 	// Do not silently abandon an unresolved request when the default directory changes.
 	if legacyRoot, legacyErr := os.UserConfigDir(); legacyErr == nil {
 		legacy := filepath.Join(legacyRoot, "tiana", name)

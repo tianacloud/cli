@@ -44,7 +44,7 @@ To check updates for the CLI and the currently loaded Skills:
 tiana version check --skills-version VERSION --json
 ```
 
-Checks share local state across Agents and accounts. Each package is checked at
+Checks share local state across Agents and accounts using the same CLI directory. Each package is checked at
 most once per 24 hours, including failed attempts; automatic reminders share one
 24-hour allowance. Ordinary terminal commands use cached results and refresh in
 a short background process. JSON and native protocol calls remain quiet. Confirm
@@ -721,10 +721,41 @@ export TIANA_TOKEN_FILE=/path/to/connection-token
 ```
 
 A token file must be a regular file, not a symlink, and contain at most
-512 credential bytes with an optional trailing newline. Account credentials use
-`~/.config/tiana/credentials.json`, or `$XDG_CONFIG_HOME/tiana/credentials.json`
-when set. Command recovery, publication receipts and update state share this root. Login pending files remain beside credentials. Credential readers share this default path; individual credential-file
-overrides are not supported. File access follows the current process’s filesystem permissions.
+512 credential bytes with an optional trailing newline.
+
+The CLI stores `credentials.json`, pending logins and commands, publication
+receipts, update checks and their locks in one directory. It uses the first
+applicable entry below.
+
+1. `TIANA_CLI_HOME` directly, when present. Supply an absolute directory.
+   An empty or relative value fails. The CLI ignores `TIANA_PENDING_COMMAND_FILE`
+   and never checks another profile for credentials or interrupted commands.
+2. `$XDG_CONFIG_HOME/tiana` when XDG_CONFIG_HOME is nonempty.
+3. `~/.config/tiana` otherwise.
+
+To keep a separate login, set the same environment for the CLI and native Git.
+A new profile starts signed out. Switching directories leaves existing files in
+place. Return to the original directory to recover an interrupted operation.
+
+```sh
+export TIANA_CLI_HOME="$HOME/.config/tiana-work"
+tiana login
+tiana space list
+```
+
+Launchers can check for `data.cli_home == true` in a successful
+`tiana version --json` response. Older binaries without this capability
+continue using the shared default. Changing `HOME` is unnecessary.
+
+For a session bound to one space, set `TIANA_EXPECTED_TENANT_ID` to its ID.
+Resource commands check the saved account before use, including after refresh.
+A mismatch blocks access. Use `tiana status`, `tiana space show` or
+`tiana space list` to inspect the login. You can sign in, sign out or switch to
+the bound space. Unset `TIANA_TOKEN` and `TIANA_TOKEN_FILE` for these sessions
+because their space cannot be verified locally. This prevents accidental
+misrouting by cooperating callers. Server authorization remains authoritative.
+
+Individual account credential-file overrides are unsupported. File access follows the current process’s filesystem permissions.
 Linux/macOS requests mode 0600 for new files and 0700 for new directories;
 existing state uses the permissions supplied by the filesystem.
 Windows files and directories inherit the parent directory’s permissions.
@@ -741,7 +772,9 @@ An explicitly empty origin variable is an error.
 | `TIANA_CA_FILE` | Deployment CA PEM; overridden by global `--ca-file`. |
 | `TIANA_TOKEN` | Explicit connection credential; mutually exclusive with `TIANA_TOKEN_FILE`. |
 | `TIANA_TOKEN_FILE` | Path to an explicit connection credential file. |
-| `TIANA_PENDING_COMMAND_FILE` | Override the instance-creation recovery file path. |
+| `TIANA_CLI_HOME` | Absolute directory containing the selected CLI profile. |
+| `TIANA_EXPECTED_TENANT_ID` | Require this space for resource commands. |
+| `TIANA_PENDING_COMMAND_FILE` | Override the instance-creation recovery file path when TIANA_CLI_HOME is unset. |
 | `XDG_CONFIG_HOME` | Base directory for account configuration. |
 
 ## Structured management output
@@ -812,7 +845,7 @@ in `MESSAGE`. Web descriptions share the instance notes limit of 2048 UTF-8 byte
 (`data.endpoint` with `--json`). The address comes from MGR's configured Site
 origin and `/web/<id>/`; upload confirmation does not mean activation has finished.
 
-Web publication uses `tiana web publish ID --dir DIST [--json]` and `tiana web status ID [--publish-id ID]`. It packages one `.tweb` with empty root `web.yaml` and `data/`, then uploads via Gateway business control using `TIANA_TOKEN` or `TIANA_TOKEN_FILE` (mutually exclusive), otherwise the selected account access token. Explicit credentials are authoritative, and invalid or rejected input never falls back to another token. Endpoint, Instance, Group and Space scopes are all supported when they cover the target; no local instance-token cache is read. The logged-in account still resolves space-scoped Web project metadata through MGR. MGR manages Web/instance identity, not publication. S3 upload confirmation precedes activation; retain publish ID and checksum and query status on unknown results. No automatic PUT replay or versions. Plain files are supported. `web create NAME --entry assets/app.js` sets the immutable Site entry; optional `--database-instance-id` and `--git-instance-id` set the initial project associations in MGR. There is no styles flag or tiana.app.json. Entry JS loads its CSS. Publish validates data/<entry> before uploading. `web serve ID --dir DIST` previews using saved project parameters. Entry is immutable; SQLite/Git associations support binding and unbinding through `web bindings`. source-commit and web update are retired. Web list uses generic instance pagination with engine=web; MESSAGE projects notes, and names/notes are edited through the instance PATCH API with If-Match. Deploy the matching MGR schema 34 and API changes together. The Go SDK dependency is pinned to its exact published revision in go.mod; standalone builds do not require a local workspace.
+Web publication uses `tiana web publish ID --dir DIST [--json]` and `tiana web status ID [--publish-id ID]`. It packages one `.tweb` with empty root `web.yaml` and `data/`, then uploads via Gateway business control using `TIANA_TOKEN` or `TIANA_TOKEN_FILE` (mutually exclusive), otherwise the selected account access token. Explicit credentials are authoritative, and invalid or rejected input never falls back to another token. Endpoint, Instance, Group and Space scopes are all supported when they cover the target; no local instance-token cache is read. The logged-in account still resolves space-scoped Web project metadata through MGR. MGR manages Web/instance identity, not publication. S3 upload confirmation precedes activation; retain publish ID and checksum and query status on unknown results. No automatic PUT replay or versions. Plain files are supported. `web create NAME --entry assets/app.js` sets the immutable Site entry; optional `--database-instance-id` and `--git-instance-id` set the initial project associations in MGR. There is no styles flag or tiana.app.json. Entry JS loads its CSS. Publish validates data/<entry> before uploading. `web serve ID --dir DIST` previews using saved project parameters. Entry is immutable; SQLite/Git associations support binding and unbinding through `web bindings`. source-commit and web update are retired. Web list uses generic instance pagination with engine=web; MESSAGE projects notes, and names/notes are edited through the instance PATCH API with If-Match. Deploy the matching MGR schema 34 and API changes together. Release builds require a published Go SDK pin. See [CLI release](docs/cli-release.md) for the profile support prerequisite.
 
 Web application assets require an authenticated session for their owning space;
 unauthorized reads return 404. Uploads use private OSS ACL and no object tags.

@@ -29,7 +29,20 @@ func newSpaceCommand(input io.Reader, output, diagnostics io.Writer) *cli.Comman
 					return argumentFailure(ctx, cmd, "use -- before names to preserve surrounding whitespace")
 				}
 			}
-			client, err := newAuthClient(ctx, diagnostics, true)
+			build := newAuthClient
+			if lineage := cmd.Lineage(); len(lineage) > 1 && lineage[1].Name == "space" {
+				switch name {
+				case "switch":
+					expected, err := authclient.ExpectedTenantID()
+					if err != nil || (expected != "" && expected != cmd.Args().First()) {
+						return statusError(spaceFailure(ctx, authclient.ErrTenantMismatch, false, nil, "", output, diagnostics))
+					}
+					build = newAccountClient
+				case "list", "show":
+					build = newAccountClient
+				}
+			}
+			client, err := build(ctx, diagnostics, true)
 			var credential authclient.Credential
 			if err == nil {
 				credential, err = client.EnsureCredential(ctx)
@@ -280,6 +293,8 @@ func spaceCommandError(ctx context.Context, err error, write bool, next string) 
 	result := &apppublish.Error{Code: "SPACE_REQUEST_FAILED", Message: "Space command did not complete", NextAction: next, ExitCode: 1}
 	var api *authclient.APIError
 	switch {
+	case errors.Is(err, authclient.ErrTenantMismatch):
+		return apppublish.SpaceMismatch()
 	case errors.Is(err, authclient.ErrAuthenticationRequired), errors.Is(err, authclient.ErrCredentialNotFound):
 		result.Code, result.Message = "AUTH_REQUIRED", "Account authentication is required"
 	case errors.As(err, &api):

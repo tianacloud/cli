@@ -354,6 +354,32 @@ func testNativeGitOverConnect(t *testing.T, route string) {
 		t.Fatalf("denial must fail without retry: %v %s", err, out)
 	}
 	denied.Store(false)
+	if route == "direct" {
+		// Run Git's real helper subprocess alongside a valid shared login.
+		profile := filepath.Join(dir, "desktop profile")
+		profileEnv := append(append([]string{}, env...), "TIANA_CLI_HOME="+profile, "TIANA_EXPECTED_TENANT_ID=bound")
+		before = calls.Load()
+		if _, err = run(profileEnv, "ls-remote", url); err == nil || calls.Load() != before {
+			t.Fatal("empty profile used the shared login")
+		}
+		selected := authclient.NewFileStore(filepath.Join(profile, "credentials.json"), "https://mgr.example.test")
+		credential := authclient.Credential{User: authclient.User{TenantID: "bound"}, AccessToken: "profile-secret", RefreshToken: "refresh", ExpiresAt: time.Now().Add(time.Hour)}
+		if err = selected.Save(credential); err != nil {
+			t.Fatal(err)
+		}
+		expectedToken.Store("Bearer profile-secret")
+		if _, err = run(profileEnv, "ls-remote", url); err != nil {
+			t.Fatalf("profile Git request failed: %v", err)
+		}
+		credential.User.TenantID = "other"
+		if err = selected.Save(credential); err != nil {
+			t.Fatal(err)
+		}
+		before = calls.Load()
+		if _, err = run(profileEnv, "ls-remote", url); err == nil || calls.Load() != before {
+			t.Fatal("Git connected after the profile switched spaces")
+		}
+	}
 	// A saved Token must reach the real CONNECT header without MGR or a
 	// credential prompt. Explicit env/file sources below override this Token.
 	savedToken := "tia_" + strings.Repeat("B", 42) + "A"

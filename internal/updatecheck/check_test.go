@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	_ "github.com/tianacloud/cli/internal/testutil/account" // Isolate fixtures from inherited Desktop credentials.
 )
 
 func TestChecksPackagesIndependentlyAndSharesDailyReminder(t *testing.T) {

@@ -113,7 +113,14 @@ func Failure(err *Error) Result {
 func inputError(message string) *Error {
 	return &Error{Code: "INVALID_INPUT", Message: message, NextAction: "Use tiana web --help", ExitCode: 2}
 }
+func SpaceMismatch() *Error {
+	return &Error{Code: "SPACE_MISMATCH", Message: "The current space does not match this session", NextAction: "Check tiana space list and switch to the space bound to this session", ExitCode: 1}
+}
+
 func authError(err error) *Error {
+	if errors.Is(err, authclient.ErrTenantMismatch) {
+		return SpaceMismatch()
+	}
 	if errors.Is(err, authclient.ErrAuthenticationRequired) || errors.Is(err, authclient.ErrCredentialNotFound) {
 		return &Error{Code: "AUTH_REQUIRED", Message: "Sign in before publishing an app", NextAction: "Run tiana login", ExitCode: 5}
 	}

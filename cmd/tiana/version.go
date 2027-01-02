@@ -30,7 +30,11 @@ func newVersionCommand(output, diagnostics io.Writer, checker updatecheck.Checke
 			return argumentFailure(ctx, cmd, "version does not accept arguments")
 		}
 		if managementJSON(ctx) {
-			return statusError(writeAppResult(apppublish.Success(map[string]any{"version": version, "helper_contract": supervisor.HelperContractVersion, "default_acquisition_source": buildconfig.DefaultAcquisitionSource}), true, output, diagnostics))
+			return statusError(writeAppResult(apppublish.Success(map[string]any{
+				"version": version, "helper_contract": supervisor.HelperContractVersion,
+				"default_acquisition_source": buildconfig.DefaultAcquisitionSource,
+				"cli_home":                   true,
+			}), true, output, diagnostics))
 		}
 		if printCurrentVersion(output) != nil {
 			return statusError(1)

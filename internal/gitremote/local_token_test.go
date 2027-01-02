@@ -70,3 +70,36 @@ func TestGitUsesAccountInsteadOfLocalInstanceToken(t *testing.T) {
 		})
 	}
 }
+
+func TestGitHelperUsesOnlyBoundProfile(t *testing.T) {
+	for _, key := range []string{"TIANA_TOKEN", "TIANA_TOKEN_FILE"} {
+		t.Setenv(key, "")
+		os.Unsetenv(key)
+	}
+	const origin = "https://mgr.example.test"
+	root := t.TempDir()
+	profile := filepath.Join(root, "desktop")
+	t.Setenv("XDG_CONFIG_HOME", root)
+	t.Setenv("TIANA_CLI_HOME", profile)
+	t.Setenv("TIANA_API_ORIGIN", origin)
+	t.Setenv("TIANA_EXPECTED_TENANT_ID", "mine")
+	for dir, name := range map[string]string{profile: "mine", filepath.Join(root, "tiana"): "shared"} {
+		err := authclient.NewFileStore(filepath.Join(dir, "credentials.json"), origin).Save(authclient.Credential{User: authclient.User{TenantID: name}, AccessToken: name, RefreshToken: "refresh", ExpiresAt: time.Now().Add(time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg, err := configurationWithContext(t.Context(), testRepo(t))
+	if err != nil || cfg.token == nil || string(cfg.token.BytesForHandoff()) != "mine" {
+		t.Fatalf("wrong profile: %v", err)
+	}
+	cfg.token.Destroy()
+	t.Setenv("TIANA_EXPECTED_TENANT_ID", "elsewhere")
+	if _, err := configurationWithContext(t.Context(), testRepo(t)); err == nil {
+		t.Fatal("Git accepted a different space")
+	}
+	t.Setenv("TIANA_TOKEN", "from-shared-shell")
+	if _, err := configurationWithContext(t.Context(), testRepo(t)); err == nil {
+		t.Fatal("Git accepted an unbound token")
+	}
+}

@@ -95,3 +95,41 @@ func TestPendingFailureReportsLocalPath(t *testing.T) {
 		t.Fatalf("local path/reason lost: %v", err)
 	}
 }
+
+func TestCLIHomeIgnoresLegacyPendingCommand(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "shared"))
+	t.Setenv("TIANA_API_ORIGIN", "https://mgr.example.test")
+	defaultPath, err := DefaultPendingCommandPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldRoot, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(oldRoot, "tiana", filepath.Base(defaultPath))
+	if err = os.MkdirAll(filepath.Dir(old), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(old, []byte("legacy intent"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	profile := filepath.Join(home, "profile")
+	t.Setenv("TIANA_CLI_HOME", profile)
+	path, err := DefaultPendingCommandPath()
+	if err != nil || path != filepath.Join(profile, filepath.Base(defaultPath)) {
+		t.Fatalf("profile pending path = %q, %v", path, err)
+	}
+	client, err := New("https://mgr.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err = client.pendingLoginPath()
+	if err != nil || filepath.Dir(path) != profile {
+		t.Fatalf("profile login = %q, %v", path, err)
+	}
+}

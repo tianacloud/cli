@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/tianacloud/cli/internal/buildconfig"
@@ -24,6 +26,7 @@ type AuthenticatedOperation = auth.AuthenticatedOperation
 
 var (
 	ErrAuthenticationRequired = auth.ErrAuthenticationRequired
+	ErrTenantMismatch         = auth.ErrTenantMismatch
 	ErrTransactionExpired     = auth.ErrTransactionExpired
 	ErrTransactionDenied      = auth.ErrTransactionDenied
 	ErrTransactionCompleted   = auth.ErrTransactionCompleted
@@ -83,7 +86,30 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, head
 }
 
 func New(origin string) (*Client, error) { return NewWithConfig(Config{Origin: origin}) }
+
+// ExpectedTenantID is set by a launcher for a space-bound session.
+func ExpectedTenantID() (string, error) {
+	expected, present := os.LookupEnv("TIANA_EXPECTED_TENANT_ID")
+	if present && (expected == "" || strings.TrimSpace(expected) != expected) {
+		return "", ErrTenantMismatch
+	}
+	return expected, nil
+}
+
 func NewWithConfig(config Config) (*Client, error) {
+	expected, err := ExpectedTenantID()
+	if err != nil {
+		return nil, err
+	}
+	if expected != "" {
+		config.ExpectedTenantID = expected
+	}
+	return NewAccountClient(config)
+}
+
+// NewAccountClient permits account inspection and recovery before switching
+// back to a bound session's space. Resource operations must use NewWithConfig.
+func NewAccountClient(config Config) (*Client, error) {
 	config.InsecureTLS = config.InsecureTLS || buildconfig.TLSInsecure()
 	if config.Store == nil {
 		var err error

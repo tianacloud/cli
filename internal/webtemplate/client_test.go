@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/tianacloud/cli/internal/authclient"
+
+	_ "github.com/tianacloud/cli/internal/testutil/account" // Isolate fixtures from inherited Desktop credentials.
 )
 
 func TestClientFetchesUnifiedMarketCatalogAndDownloadsWithoutAccountCredential(t *testing.T) {

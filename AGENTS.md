@@ -92,7 +92,20 @@ the space's category settings and Keys in place.
 
 SDK auth owns account login/refresh/logout and credential storage. All CLI account
 readers, native connections and Web previews use the default SDK credential store:
-$XDG_CONFIG_HOME/tiana/credentials.json, otherwise ~/.config/tiana/credentials.json.
+$TIANA_CLI_HOME/credentials.json when explicitly selected (absolute directory),
+then $XDG_CONFIG_HOME/tiana/credentials.json, otherwise ~/.config/tiana/credentials.json.
+Invalid explicit profiles fail closed. Credentials, pending operations, publication
+receipts and update state stay together. Ignore pending overrides and legacy probes
+inside a profile. Never copy another profile's identity or modify HOME. Advertise
+data.cli_home=true in version JSON. Roll back by removing injection for older CLIs
+and keep the original directory for recovery.
+
+For bound sessions check TIANA_EXPECTED_TENANT_ID through the SDK's credential
+guard and the native connection resolver. Reject explicit connection tokens when
+bound because their space cannot be verified locally. Account recovery, status,
+space list/show and switching back to the expected space remain available.
+Test with synthetic stores, real Git helper processes, 401 replacements and
+mismatched Web operations. No new network checks or file format changes.
 There is no per-file account credential environment override. Keep origin isolation
 and existing file permissions; removing the override does not migrate or delete
 previously selected files.

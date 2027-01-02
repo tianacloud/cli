@@ -115,7 +115,7 @@ func runConnect(ctx context.Context, args []string, output, diagnostics io.Write
 }
 
 func runLogout(ctx context.Context, output, errorOutput io.Writer) int {
-	client, err := newAuthClient(ctx, errorOutput, managementJSON(ctx))
+	client, err := newAccountClient(ctx, errorOutput, managementJSON(ctx))
 	if err == nil {
 		err = client.Logout(ctx)
 	}
@@ -137,6 +137,14 @@ func runLogout(ctx context.Context, output, errorOutput io.Writer) int {
 }
 
 func newAuthClient(ctx context.Context, output io.Writer, nonInteractive bool) (*authclient.Client, error) {
+	return makeClient(ctx, output, nonInteractive, authclient.NewWithConfig)
+}
+
+func newAccountClient(ctx context.Context, output io.Writer, nonInteractive bool) (*authclient.Client, error) {
+	return makeClient(ctx, output, nonInteractive, authclient.NewAccountClient)
+}
+
+func makeClient(ctx context.Context, output io.Writer, nonInteractive bool, build func(authclient.Config) (*authclient.Client, error)) (*authclient.Client, error) {
 	transport, err := netconfig.NewTransport(ctx)
 	if err != nil {
 		return nil, err
@@ -154,12 +162,12 @@ func newAuthClient(ctx context.Context, output io.Writer, nonInteractive bool) (
 	if trust := clientconfig.FromContext(ctx); trust != nil {
 		config.RootCAs = trust.Roots
 	}
-	return authclient.NewWithConfig(config)
+	return build(config)
 }
 
 func newPendingStore() (*authclient.FilePendingCommandStore, error) {
 	path := strings.TrimSpace(os.Getenv("TIANA_PENDING_COMMAND_FILE"))
-	if path == "" {
+	if _, explicit := os.LookupEnv("TIANA_CLI_HOME"); explicit || path == "" {
 		var err error
 		path, err = authclient.DefaultPendingCommandPath()
 		if err != nil {
