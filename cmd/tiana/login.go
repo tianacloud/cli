@@ -105,7 +105,7 @@ func newLoginCommand(output, diagnostics io.Writer) *cli.Command {
 		if !cmd.Bool("start") && !cmd.Bool("resume") {
 			return statusError(runLogin(ctx, output, diagnostics, cmd.Bool("no-open")))
 		}
-		client, err := newAccountClient(ctx, io.Discard, true)
+		client, err := newAuthClient(ctx, io.Discard, true)
 		var transaction authclient.AuthTransaction
 		if err == nil {
 			if cmd.Bool("start") {
@@ -179,7 +179,7 @@ func newLoginCommand(output, diagnostics io.Writer) *cli.Command {
 }
 
 func runHandoverLogin(ctx context.Context, handoverCode string, asJSON bool, output, diagnostics io.Writer) int {
-	client, err := newAccountClient(ctx, io.Discard, true)
+	client, err := newAuthClient(ctx, io.Discard, true)
 	var credential authclient.Credential
 	if err == nil {
 		credential, err = client.ExchangeHandoverCode(ctx, handoverCode)
@@ -238,7 +238,7 @@ func runLogin(ctx context.Context, output, diagnostics io.Writer, noOpen bool) i
 			}
 		}
 	}
-	client, err := newAccountClient(loginContext, progress, false)
+	client, err := newAuthClient(loginContext, progress, false)
 	if err == nil {
 		_, err = client.Login(loginContext)
 	}

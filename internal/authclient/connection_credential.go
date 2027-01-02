@@ -39,13 +39,6 @@ func connectionCredential(ctx context.Context, account func(context.Context) ([]
 	}
 	token, hasToken := os.LookupEnv("TIANA_TOKEN")
 	file, hasFile := os.LookupEnv("TIANA_TOKEN_FILE")
-	expected, err := ExpectedTenantID()
-	if err != nil {
-		return nil, err
-	}
-	if expected != "" && (hasToken || hasFile) {
-		return nil, errors.New("a space-bound session requires an account credential; unset TIANA_TOKEN and TIANA_TOKEN_FILE")
-	}
 	if hasToken && hasFile {
 		return nil, errors.New("set only one of TIANA_TOKEN and TIANA_TOKEN_FILE")
 	}
@@ -99,9 +92,6 @@ func savedConnectionCredential(ctx context.Context) ([]byte, error) {
 }
 
 func accountConnectionCredential(account Credential, now time.Time) ([]byte, error) {
-	if expected, err := ExpectedTenantID(); err != nil || (expected != "" && expected != account.User.TenantID) {
-		return nil, ErrTenantMismatch
-	}
 	if account.AccessToken == "" || !account.ExpiresAt.After(now) {
 		return nil, errors.New("account access token is missing or expired; run tiana login")
 	}

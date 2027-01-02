@@ -747,13 +747,8 @@ Launchers can check for `data.cli_home == true` in a successful
 `tiana version --json` response. Older binaries without this capability
 continue using the shared default. Changing `HOME` is unnecessary.
 
-For a session bound to one space, set `TIANA_EXPECTED_TENANT_ID` to its ID.
-Resource commands check the saved account before use, including after refresh.
-A mismatch blocks access. Use `tiana status`, `tiana space show` or
-`tiana space list` to inspect the login. You can sign in, sign out or switch to
-the bound space. Unset `TIANA_TOKEN` and `TIANA_TOKEN_FILE` for these sessions
-because their space cannot be verified locally. This prevents accidental
-misrouting by cooperating callers. Server authorization remains authoritative.
+Account commands use the current login in the selected directory. Use
+`tiana space show` to check the active space and `tiana space switch ID` to change it.
 
 Individual account credential-file overrides are unsupported. File access follows the current process’s filesystem permissions.
 Linux/macOS requests mode 0600 for new files and 0700 for new directories;
@@ -773,7 +768,6 @@ An explicitly empty origin variable is an error.
 | `TIANA_TOKEN` | Explicit connection credential; mutually exclusive with `TIANA_TOKEN_FILE`. |
 | `TIANA_TOKEN_FILE` | Path to an explicit connection credential file. |
 | `TIANA_CLI_HOME` | Absolute directory containing the selected CLI profile. |
-| `TIANA_EXPECTED_TENANT_ID` | Require this space for resource commands. |
 | `TIANA_PENDING_COMMAND_FILE` | Override the instance-creation recovery file path when TIANA_CLI_HOME is unset. |
 | `XDG_CONFIG_HOME` | Base directory for account configuration. |
 

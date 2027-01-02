@@ -12,8 +12,8 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
-github.com/tianacloud/sdk-go v1.6.1-0.20270102043926-9a9d7c6e6a3b h1:EuCYzGl/NBGlbHDl6oIChYc4Pn0lJ6AYeIItnbeV83Q=
-github.com/tianacloud/sdk-go v1.6.1-0.20270102043926-9a9d7c6e6a3b/go.mod h1:FWZkXCtsiBhFzj3QHfrSAtzQdeQPiylXqn1fQdjmnuk=
+github.com/tianacloud/sdk-go v1.7.0 h1:WqyxBVxha11rG1RIaHBp5N3Xt5rG3mWcMDgkN8h3p4g=
+github.com/tianacloud/sdk-go v1.7.0/go.mod h1:FWZkXCtsiBhFzj3QHfrSAtzQdeQPiylXqn1fQdjmnuk=
 github.com/tianacloud/sdk-go-sqlite v1.0.1 h1:Yxf0+lqYr8NUN8dVrNXTN8RVHdfT8jI0lZMlk7qeT9E=
 github.com/tianacloud/sdk-go-sqlite v1.0.1/go.mod h1:YgeiwT6jw15jXPcLTBacKF0QNsb1EKiA220muVc36fI=
 github.com/urfave/cli/v3 v3.11.0 h1:P/euJp99kb9p0tlVY+iYTLYYTAQlfl0hR2gUO1Img1Q=

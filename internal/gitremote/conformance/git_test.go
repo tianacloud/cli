@@ -372,12 +372,14 @@ func testNativeGitOverConnect(t *testing.T, route string) {
 			t.Fatalf("profile Git request failed: %v", err)
 		}
 		credential.User.TenantID = "other"
+		credential.AccessToken = "switched-secret"
+		expectedToken.Store("Bearer switched-secret")
 		if err = selected.Save(credential); err != nil {
 			t.Fatal(err)
 		}
 		before = calls.Load()
-		if _, err = run(profileEnv, "ls-remote", url); err == nil || calls.Load() != before {
-			t.Fatal("Git connected after the profile switched spaces")
+		if _, err = run(profileEnv, "ls-remote", url); err != nil || calls.Load() <= before {
+			t.Fatalf("Git did not use the switched profile: %v", err)
 		}
 	}
 	// A saved Token must reach the real CONNECT header without MGR or a

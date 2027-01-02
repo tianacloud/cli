@@ -17,7 +17,7 @@ import (
 )
 
 func runStatus(ctx context.Context, output, diagnostics io.Writer) int {
-	client, err := newAccountClient(ctx, diagnostics, true)
+	client, err := newAuthClient(ctx, diagnostics, true)
 	if err != nil {
 		if managementJSON(ctx) {
 			return managementFailure(err, output, diagnostics, nil)

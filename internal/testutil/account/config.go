@@ -10,10 +10,8 @@ import (
 // Tests setting XDG_CONFIG_HOME or HOME must never read or write credentials
 // from the invoking Desktop session. Profile tests set their own synthetic values.
 func init() {
-	for _, key := range []string{"TIANA_CLI_HOME", "TIANA_EXPECTED_TENANT_ID"} {
-		if err := os.Unsetenv(key); err != nil {
-			panic(err)
-		}
+	if err := os.Unsetenv("TIANA_CLI_HOME"); err != nil {
+		panic(err)
 	}
 }
 

@@ -13,14 +13,13 @@ executable and build manifest; customers install everything from npm.
 
 ## Profile support prerequisite
 
-The CLI requires the Go SDK with `auth.Config.ExpectedTenantID`,
-`auth.ErrTenantMismatch` and the `TIANA_CLI_HOME` directory resolver.
+The CLI requires a Go SDK with the `TIANA_CLI_HOME` directory resolver.
 Publish that SDK first and update the CLI's exact module pin and checksums
 before building a standalone release. For local integration before publication,
 create a temporary Go workspace outside both repositories with `go work init`
 and both checkout paths, then set `GOWORK` to its absolute `go.work` path.
 Keep workspace paths and local replacements out of the modules.
-Check the JSON capability, isolated logins, native Git and Web space guards
+Check the JSON capability, isolated logins and space switching in Git and Web
 with synthetic profiles. On rollback, disable profile injection for the old CLI,
 leave profile data intact and recover outstanding operations in their original profile.
 

@@ -100,12 +100,8 @@ inside a profile. Never copy another profile's identity or modify HOME. Advertis
 data.cli_home=true in version JSON. Roll back by removing injection for older CLIs
 and keep the original directory for recovery.
 
-For bound sessions check TIANA_EXPECTED_TENANT_ID through the SDK's credential
-guard and the native connection resolver. Reject explicit connection tokens when
-bound because their space cannot be verified locally. Account recovery, status,
-space list/show and switching back to the expected space remain available.
-Test with synthetic stores, real Git helper processes, 401 replacements and
-mismatched Web operations. No new network checks or file format changes.
+Test profile isolation and space switching with synthetic credentials, Web
+commands and real Git helper processes.
 There is no per-file account credential environment override. Keep origin isolation
 and existing file permissions; removing the override does not migrate or delete
 previously selected files.
